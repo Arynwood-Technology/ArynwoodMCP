@@ -3,12 +3,14 @@ Deploy / Publish router — SSH/SFTP file management for remote web servers.
 Handles IPv4 and IPv6 targets.
 """
 import asyncio
+import html
 import io
 import os
 import posixpath
 import stat
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
@@ -89,17 +91,24 @@ def _open_sftp(target: dict) -> tuple[paramiko.SSHClient, paramiko.SFTPClient]:
         "username": target.get("username", "root"),
         "timeout": 12,
         "disabled_algorithms": _disabled_algorithms(),
+        # Only the key or password saved for this target. Paramiko otherwise also offers the server
+        # every key in the owner's SSH agent and ~/.ssh, even when a password is set.
+        "allow_agent": False,
+        "look_for_keys": False,
     }
     port = kwargs["port"]
     host_key_alias = host if port == 22 else f"[{host}]:{port}"
     key_path = os.path.expanduser(target.get("ssh_key_path") or "")
     if key_path and os.path.exists(key_path):
         kwargs["key_filename"] = key_path
+        if target.get("password"):
+            kwargs["passphrase"] = target["password"]  # unlocks the key here; never sent to the server
     elif target.get("password"):
         kwargs["password"] = target["password"]
     else:
-        # Fall back to SSH agent / default key files
-        kwargs["look_for_keys"] = True
+        ssh.close()
+        raise HTTPException(400, f"SSH key file not found: {target['ssh_key_path']}" if key_path else
+                            "This server has no SSH key path or password. Edit it and add one.")
 
     try:
         _validate_trusted_host_keys(ssh, host_key_alias)
@@ -129,6 +138,78 @@ def _safe_path(web_root: str, path: str) -> str:
     if root != "/" and norm != root and not norm.startswith(root + "/"):
         raise HTTPException(403, "Path is outside web root")
     return norm
+
+
+def _resolve_remote(sftp: paramiko.SFTPClient, web_root: str, path: str, follow_last: bool = True) -> str:
+    """The real remote path for a `_safe_path` result, refused if a symlink leads outside web_root.
+
+    Follows links one at a time rather than asking the server for the real path, because some servers
+    answer that from the text alone. Parts that don't exist yet are kept as they are. `follow_last=False`
+    leaves the last part alone, for deleting a link itself. A link that leaves the root and comes back is
+    refused too. Someone who can already write on the server could still swap a link in after this check.
+    """
+    lexical_root = _safe_path(web_root, web_root)
+    try:
+        root = sftp.normalize(lexical_root)
+    except FileNotFoundError:
+        root = lexical_root  # an upload creates it
+    if root == "/":
+        return path
+
+    def below(target: str, base: str) -> Optional[list[str]]:
+        base = base.rstrip("/")
+        return target[len(base):].split("/") if target == base or target.startswith(base + "/") else None
+
+    outside = HTTPException(403, "A link on the server leads outside the web root")
+    parts = below(path, lexical_root)
+    if parts is None:
+        raise outside
+    current, links = root, 0
+    while parts:
+        part = parts.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if current == root:
+                raise outside
+            current = posixpath.dirname(current)
+            continue
+        candidate = current + "/" + part
+        if parts or follow_last:
+            try:
+                is_link = stat.S_ISLNK(sftp.lstat(candidate).st_mode or 0)
+            except FileNotFoundError:
+                is_link = False
+            if is_link:
+                links += 1
+                target = sftp.readlink(candidate)
+                if not target or links > 40:
+                    raise outside
+                if target.startswith("/"):
+                    inside = below(target, root)
+                    if inside is None:
+                        inside = below(target, lexical_root)
+                    if inside is None:
+                        raise outside
+                    current, parts = root, inside + parts
+                else:
+                    parts = target.split("/") + parts
+                continue
+        current = candidate
+    return current
+
+
+def _safe_media_url(url: str) -> str:
+    """An http(s) or relative address, or a 400. Anything else could run code on the published page."""
+    url = url.strip()
+    try:
+        allowed = urlsplit(url).scheme.lower() in ("", "http", "https")
+    except ValueError:
+        allowed = False
+    # Browsers drop tabs and newlines inside an address, so "java\nscript:" would read as a scheme.
+    if not allowed or any(ord(char) < 32 or ord(char) == 127 for char in url):
+        raise HTTPException(400, "Media URL must start with http:// or https://, or be a path on your site")
+    return url
 
 
 def _safe_filename(filename: str) -> str:
@@ -250,6 +331,8 @@ async def test_connection(tid: int, db=Depends(get_db)):
     try:
         result = await _run(_test)
         return result
+    except HTTPException as e:
+        return {"ok": False, "error": e.detail}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -271,7 +354,7 @@ async def browse(tid: int, path: str = "", db=Depends(get_db)):
         ssh, sftp = _open_sftp(target)
         try:
             entries = []
-            for attr in sftp.listdir_attr(browse_path):
+            for attr in sftp.listdir_attr(_resolve_remote(sftp, target["web_root"], browse_path)):
                 is_dir = stat.S_ISDIR(attr.st_mode or 0)
                 entries.append({
                     "name": attr.filename,
@@ -294,6 +377,8 @@ async def browse(tid: int, path: str = "", db=Depends(get_db)):
             "web_root": target["web_root"],
             "entries": entries,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Browse error: {e}")
 
@@ -324,11 +409,12 @@ async def upload_file(
         ssh, sftp = _open_sftp(target)
         try:
             # Ensure remote dir exists
+            real_path = _resolve_remote(sftp, target["web_root"], full_path)
             try:
-                sftp.stat(remote_dir)
+                sftp.stat(posixpath.dirname(real_path))
             except FileNotFoundError:
-                _sftp_makedirs(sftp, remote_dir)
-            sftp.putfo(io.BytesIO(data), full_path)
+                _sftp_makedirs(sftp, posixpath.dirname(real_path))
+            sftp.putfo(io.BytesIO(data), real_path)
             return full_path
         finally:
             sftp.close()
@@ -342,6 +428,8 @@ async def upload_file(
             "size": len(data),
             "public_url": _public_url(target, result_path),
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Upload error: {e}")
 
@@ -377,7 +465,7 @@ async def delete_file(tid: int, remote_path: str, db=Depends(get_db)):
         """Call sftp.remove on the validated remote_path."""
         ssh, sftp = _open_sftp(target)
         try:
-            sftp.remove(remote_path)
+            sftp.remove(_resolve_remote(sftp, target["web_root"], remote_path, follow_last=False))
         finally:
             sftp.close()
             ssh.close()
@@ -385,6 +473,8 @@ async def delete_file(tid: int, remote_path: str, db=Depends(get_db)):
     try:
         await _run(_delete)
         return {"deleted": remote_path}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Delete error: {e}")
 
@@ -405,7 +495,7 @@ async def make_dir(tid: int, path: str = Form(...), db=Depends(get_db)):
         """Create the directory at the safe remote path via SFTP."""
         ssh, sftp = _open_sftp(target)
         try:
-            sftp.mkdir(safe)
+            sftp.mkdir(_resolve_remote(sftp, target["web_root"], safe, follow_last=False))
         finally:
             sftp.close()
             ssh.close()
@@ -413,6 +503,8 @@ async def make_dir(tid: int, path: str = Form(...), db=Depends(get_db)):
     try:
         await _run(_mkdir)
         return {"created": safe}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Mkdir error: {e}")
 
@@ -426,7 +518,6 @@ async def publish_page(
     description: str = Form(""),
     media_url: str = Form(""),
     media_type: str = Form("image"),   # image | video | audio
-    extra_html: str = Form(""),         # optional raw HTML block
     slug: str = Form("index"),
     db=Depends(get_db),
 ):
@@ -440,8 +531,11 @@ async def publish_page(
     slug = (slug.strip().replace(" ", "-") or "page")
     filename = _safe_filename(slug if slug.endswith(".html") else slug + ".html")
 
+    # Everything typed into the form is text on the page, never markup.
+    title, description = html.escape(title or slug), html.escape(description)
     media_block = ""
     if media_url:
+        media_url = html.escape(_safe_media_url(media_url))
         if media_type == "image":
             media_block = f'<img src="{media_url}" alt="{title}" style="max-width:100%;border-radius:8px;">'
         elif media_type == "video":
@@ -449,14 +543,14 @@ async def publish_page(
         elif media_type == "audio":
             media_block = f'<audio src="{media_url}" controls style="width:100%;margin-top:12px;"></audio>'
 
-    html = f"""<!DOCTYPE html>
+    page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{description}">
-  <title>{title or slug}</title>
+  <title>{title}</title>
   <style>
     *{{box-sizing:border-box;margin:0;padding:0}}
     body{{background:#0d0d0f;color:#e5e5e5;font-family:system-ui,sans-serif;
@@ -473,23 +567,22 @@ async def publish_page(
 </head>
 <body>
   <div class="card">
-    <h1>{title or slug}</h1>
+    <h1>{title}</h1>
     {f'<div class="desc">{description}</div>' if description else ''}
     <div class="media">{media_block}</div>
-    {extra_html}
   </div>
-  <footer>Published with <a href="https://github.com/aryn" target="_blank">Arynwood MCP</a></footer>
+  <footer>Published with <a href="https://github.com/Arynwood-Technology/ArynwoodMCP" target="_blank" rel="noopener">Arynwood MCP</a></footer>
 </body>
 </html>"""
 
     remote_path = _safe_path(target["web_root"], target["web_root"].rstrip("/") + "/" + filename)
-    data = html.encode("utf-8")
+    data = page.encode("utf-8")
 
     def _publish():
         """Write the generated HTML bytes to the remote path via SFTP."""
         ssh, sftp = _open_sftp(target)
         try:
-            sftp.putfo(io.BytesIO(data), remote_path)
+            sftp.putfo(io.BytesIO(data), _resolve_remote(sftp, target["web_root"], remote_path))
         finally:
             sftp.close()
             ssh.close()
@@ -501,5 +594,7 @@ async def publish_page(
             "filename": filename,
             "public_url": _public_url(target, remote_path),
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Publish error: {e}")

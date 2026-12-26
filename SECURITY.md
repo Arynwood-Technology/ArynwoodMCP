@@ -33,6 +33,13 @@ We acknowledge reports within **7 days**, and aim to fix critical problems in th
 release, with a GitHub security advisory that credits you unless you'd rather not be named.
 There is no bug bounty program at this time.
 
+### Thanks
+
+People who reported a vulnerability privately and gave us time to fix it:
+
+- Serhii Shunko ([@ccsimplyspolit](https://github.com/ccsimplyspolit)): three problems in Deploy, fixed in
+  [0.5.7](docs/releases/0.5.7.md).
+
 ## What is protected
 
 - **Local by default.** The backend and, when this app starts it, Ollama bind to `127.0.0.1`.
@@ -79,7 +86,9 @@ There is no bug bounty program at this time.
 - **Deploys** require a known SSH host key (from `~/.ssh/known_hosts`; an unknown one is refused, never
   added). Before sending credentials, the client rejects trusted RSA host keys below 2048 bits,
   ECDSA keys below 256 bits, and unrecognized host-key types. It offers only AES-CTR/AES-GCM
-  ciphers and SHA-2 MACs, and keeps uploads inside the target folder.
+  ciphers and SHA-2 MACs, and signs in with only the key or password saved for that server. Uploads, deletes
+  and listings stay inside the target folder, also when a symlink on the server points out of it. On a
+  published page, the title, description and media address are text, never markup.
 - **Files.** Project reads stay inside the project. Developer codebase tools (opt-in, source
   checkout only) skip credential files and bound their subprocesses.
 - **Gateway** (experimental, off by default): over IRC it answers only the owner's services
@@ -101,6 +110,8 @@ triaged quickly.
   searches, and a single ordinary lowercase word. It covers searches the model writes, not the automatic
   search of personas without tools, which sends the words you typed. Links in a reply aren't checked:
   read the address before opening one.
+- **Deploy trusts the server's own users.** Links are checked just before each action. Someone who can already
+  write in the web folder could swap one in between.
 - **No login.** With no API key, any local program has owner access, including to the
   Grove account signed in on the Community page. Setting a key needs every
   client updated; there is no login screen yet, and the WebSocket sends the key as a

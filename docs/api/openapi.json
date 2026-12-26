@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Arynwood MCP",
-  "version": "0.5.6"
+  "version": "0.5.7"
  },
  "paths": {
   "/metrics": {
@@ -8871,11 +8871,6 @@
       "type": "string",
       "title": "Media Type",
       "default": "image"
-     },
-     "extra_html": {
-      "type": "string",
-      "title": "Extra Html",
-      "default": ""
      },
      "slug": {
       "type": "string",

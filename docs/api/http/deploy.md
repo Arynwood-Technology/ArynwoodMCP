@@ -238,7 +238,6 @@ Render a styled HTML page and upload it via SFTP.
 | `description` | string | no | `""` |  |
 | `media_url` | string | no | `""` |  |
 | `media_type` | string | no | `"image"` |  |
-| `extra_html` | string | no | `""` |  |
 | `slug` | string | no | `"index"` |  |
 
 **Response**
@@ -250,6 +249,7 @@ Render a styled HTML page and upload it via SFTP.
 | Status | Detail | Raised in |
 |---|---|---|
 | 400 | Filename must be a single file name | `_safe_filename` |
+| 400 | Media URL must start with http:// or https://, or be a path on your site | `_safe_media_url` |
 | 400 | Web root must be an absolute POSIX path | `_safe_path` |
 | 403 | Invalid remote path | `_safe_path` |
 | 403 | Path is outside web root | `_safe_path` |
