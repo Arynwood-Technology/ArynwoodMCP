@@ -9,6 +9,14 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency updates. Python: `paramiko` 5.1 (adds a post-quantum key exchange for Deploy's SSH connections, used when
+  both ends support it) and `watchdog` 7. Desktop shell: the notification plugin 2.8.1. Screens: minor and patch
+  updates, including CodeMirror, Radix, React Router and Zustand. Tests and builds: `jsdom` 30, which removes a
+  `parse5` version with a known denial-of-service problem (test tooling only, never in the app), and newer
+  GitHub Actions.
+
 ## [0.5.7] — 2026-12-26
 
 ### Security

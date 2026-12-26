@@ -9,13 +9,13 @@ aiosqlite~=0.22.1
 httpx~=0.28.1
 ollama~=0.6.3
 python-multipart~=0.0.32
-watchdog~=6.0.0
+watchdog~=7.0.0
 requests~=2.34.2
 # Transitive security floors: certifi's trust bundle, urllib3 via requests, and h2 via ddgs's httpx[http2].
 certifi>=2026.10.23,<2027
 urllib3~=2.8
 h2~=4.4,>=4.4.1
-paramiko~=5.0.0
+paramiko~=5.1.0
 prometheus-fastapi-instrumentator~=8.1.0
 # Direct dependency now (roadmap 2.5's LLM/tool call metrics import it explicitly),
 # not just transitive via prometheus-fastapi-instrumentator.

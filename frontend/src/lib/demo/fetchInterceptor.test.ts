@@ -100,19 +100,13 @@ describe('installDemoFetch', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock-url'), revokeObjectURL: vi.fn() }))
     const { registerDemoAudio } = await import('./audioAssets')
     const bytes = new Uint8Array([1, 2, 3, 4])
-    registerDemoAudio('test-job-id', new Blob([bytes], { type: 'audio/wav' }))
+    registerDemoAudio('test-job-id', await new Response(bytes, { headers: { 'Content-Type': 'audio/wav' } }).blob())
 
     installDemoFetch()
     const r = await fetch('/api/studio/voice/convert/test-job-id/result')
     expect(r.status).toBe(200)
     expect(r.headers.get('Content-Type')).toBe('audio/wav')
-    // Not asserting exact body bytes here: confirmed via a standalone Node script that
-    // `new Response(blob).arrayBuffer()` roundtrips correctly under Node's real fetch,
-    // but jsdom's own Blob/Response polyfill (this test's environment) does not — the
-    // body comes back as the literal string "[object Blob]" instead of the blob's
-    // bytes, a jsdom-only gap unrelated to the interceptor's actual (correct) behavior
-    // in a real browser. Content-Type and status are what's reliably verifiable here.
-    const text = await r.text()
-    expect(text).not.toContain('"detail"') // not the JSON error-fallback shape
+    // Node's Response reads only Node's own Blob, not jsdom's, so the blob above comes from a Response.
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(bytes)
   })
 })

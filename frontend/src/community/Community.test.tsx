@@ -79,7 +79,7 @@ it('gives the Grove admin page to owners and managers, the website to everyone, 
  show();await screen.findByRole('option',{name:'Home'})
  expect(screen.queryByRole('link',{name:'Grove admin'})).toBeNull()
  expect(screen.queryByRole('link',{name:/^Webmaster tools/})).toBeNull()
- expect(screen.getByRole('link',{name:'Website preview See the website and leave notes'})).toHaveAttribute('href','/community/website')
+ expect(screen.getByRole('link',{name:/^Website preview\s*See the website and leave notes$/})).toHaveAttribute('href','/community/website')
  expect(screen.queryByRole('button',{name:'Create new space'})).toBeNull()
  expect(screen.queryByRole('button',{name:'Make a wish'})).toBeNull()
  cleanup()
@@ -87,7 +87,7 @@ it('gives the Grove admin page to owners and managers, the website to everyone, 
  cleanup()
  mocked.mockImplementation(async(path)=>path==='/auth/me'?{...user,role:'manager',webmaster:true}:[home])
  show();expect(await screen.findByRole('link',{name:'Grove admin'})).toHaveAttribute('href','/community/admin')
- expect(screen.getByRole('link',{name:'Webmaster tools Edit and publish the website'})).toHaveAttribute('href','/community/website')
+ expect(screen.getByRole('link',{name:/^Webmaster tools\s*Edit and publish the website$/})).toHaveAttribute('href','/community/website')
 })
 
 it('uses the Grove identity and external links in the signed-in header',async()=>{
