@@ -38,7 +38,7 @@ There is no bug bounty program at this time.
 People who reported a vulnerability privately and gave us time to fix it:
 
 - Serhii Shunko ([@ccsimplyspolit](https://github.com/ccsimplyspolit)): three problems in Deploy, fixed in
-  [0.5.7](docs/releases/0.5.7.md).
+  [0.5.7](docs/releases/0.5.7.md) ([GHSA-wmmp-r22m-74wr](https://github.com/Arynwood-Technology/ArynwoodMCP/security/advisories/GHSA-wmmp-r22m-74wr)).
 
 ## What is protected
 
