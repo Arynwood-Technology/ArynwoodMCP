@@ -42,6 +42,14 @@ them as a summary, not a precise record.
 - The Dashboard's small chat shows approval requests. Before, a request there stayed hidden and was
   refused after two minutes.
 - With no model servers registered, the Dashboard no longer asks the backend for the list nonstop.
+- Design Center's **Download Instead**, and its download buttons for video results and LoRA files, saved
+  nothing in the desktop app while saying "Downloaded": the app's web view drops downloads started inside
+  a tool's frame. The app's window now saves them, into Downloads, and the same goes for Client Intake's
+  **Publish** (the generated website). Design Center's **Save Here** was not affected.
+- `scripts/verify-release.sh` and `scripts/sign-release.sh` read a relative `--key` path from the
+  folder they were run in. Before, both looked for it inside the release folder, so the documented
+  `--key old.asc` failed with "no such key file", and signing with a relative key reported a failure
+  after the files were already signed.
 
 ### Changed
 
@@ -57,13 +65,6 @@ them as a summary, not a precise record.
   find the previous install, so changing it needs an installer migration first.
 - Copyright © 2025-2026 Arynwood LLC: in the README, the Windows installer's file details,
   and a Debian copyright file plus the license text in `/usr/share/doc/arynwood-mcp/` of the `.deb`.
-
-### Fixed
-
-- Design Center's **Download Instead**, and its download buttons for video results and LoRA files, saved
-  nothing in the desktop app while saying "Downloaded": the app's web view drops downloads started inside
-  a tool's frame. The app's window now saves them, into Downloads, and the same goes for Client Intake's
-  **Publish** (the generated website). Design Center's **Save Here** was not affected.
 
 ## [0.5.5] — 2026-11-03
 
