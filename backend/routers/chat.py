@@ -18,6 +18,7 @@ from backend.services import knowledge, machine, mcp_tool_agent, ollama_client, 
 from backend._frozen import app_base_dir, xdg_data_dir
 from backend.services import context_budget, cpu_chat, chat_intent
 from backend.services.context_budget import fit_request, request_tokens
+from backend.services.untrusted import untrusted_block as _untrusted_block
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -830,17 +831,6 @@ async def _web_search(query: str, max_results: int = 5) -> str:
     for r in results:
         lines.append(f"- {r.get('title','')} ({r.get('href') or r.get('url', '')}): {r.get('body','')[:1000]}")
     return "\n".join(lines)
-
-
-def _untrusted_block(source: str, content: str) -> str:
-    """Wrap externally-sourced content (web search, KB excerpts, tool results) in
-    an explicit untrusted-data delimiter (roadmap 3.2), paired with the standing
-    "## Handling external content" rule in build_system_prompt(). Previously this
-    content was injected as plain labeled text with no signal that a scraped page
-    or a maliciously-named file could contain text engineered to look like an
-    instruction rather than data to reason about.
-    """
-    return f'<untrusted-data source="{source}">\n{content}\n</untrusted-data>'
 
 
 def _retrieval_query(message: str, history: list[dict], turns: int = 1) -> str:

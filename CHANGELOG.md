@@ -15,6 +15,10 @@ them as a summary, not a precise record.
   instructions that made the model write private text, such as a saved memory, into a picture's
   address, and showing the reply would have requested that address. Each picture now shows its full
   address and waits for **Load picture**.
+- Text from web pages, documents, tools and other people can no longer write the `<untrusted-data>`
+  tag that marks it as outside material, so it can't end its own wrapper and pass as the app's or
+  the owner's words. Evidence shortened to fit a model keeps its closing tag. Chat and the tool loop
+  now share one wrapper (`backend/services/untrusted.py`).
 
 ### Added
 
