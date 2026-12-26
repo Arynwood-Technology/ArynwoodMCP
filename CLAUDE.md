@@ -267,6 +267,15 @@ by exact name. Tool results are wrapped in `<untrusted-data>`; the loop's DENIED
 pinned model at temperature 0, at `MAX_TOOL_NUM_CTX` when servers are attached (measured ~7k tokens of prompt + 24
 Kdenlive schemas + instructions before history — doesn't fit 8192).
 
+**What a fooled model can send out is limited in code, not by the prompt** (0.5.6). Three exits, three checks:
+pictures in a reply wait for a click (`components/chat/ReplyImage.tsx`); outside text can't write the
+`<untrusted-data>` tag (`services/untrusted.py`, the only wrapper); and a model-written `web_search` is compared
+with the owner's private text once the conversation has read outside text (`services/search_guard.py`,
+`chat._search_guard` / `_hold_private_search`), and a match waits for the owner. A new tool that sends model-written
+text off the machine needs the same check, and any new source of private or outside text must be added to
+`_search_guard`. Every chat surface must handle `approval_request`, or the turn stalls until it times out.
+Measure with `python tests/leak_harness.py --trials 20`, and `--honest` for how often ordinary questions are held.
+
 A small live eval suite (`tests/test_evals_live_behavior.py`, excluded from the
 default `pytest` run — see `pytest.ini`'s `-m "not eval"`) checks both mechanisms'
 actual decisions against real Ollama: gate classification accuracy and native

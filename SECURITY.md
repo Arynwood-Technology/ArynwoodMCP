@@ -57,7 +57,11 @@ There is no bug bounty program at this time.
   that arbitrary secrets cannot reach a model.
 - **Untrusted text is marked as untrusted.** Web results, knowledge excerpts, tool output, and
   messages from anyone but the owner reach the model inside `<untrusted-data>`. They are
-  never quoted as the owner's own words.
+  never quoted as the owner's own words, and can't write the tag that marks them.
+- **Planted text can't quietly send your data out.** Marking text as untrusted doesn't stop a model from
+  following it, so what a reply can send is limited in code. Pictures in a reply wait for a click and show
+  their full address. Once a conversation has read outside text, a web search containing your private
+  text waits for your yes. `tests/leak_harness.py` measures both against a real model.
 - **Bounded outbound fetches.** Learning from a URL reaches public addresses only, with each
   redirect checked again, and is capped in size and time.
 - **Community** talks to one Grove, the address the owner chose (`https://` unless it's on
@@ -92,6 +96,11 @@ triaged quickly.
   access. The protections above are application rules, not isolation.
 - **Direct actions aren't under the approval policy.** Deploy, social publishing, studio and
   install buttons in the UI are owner actions. The approval gate covers agent tool calls.
+- **The search check matches words, not meaning.** It finds names, numbers, addresses and uncommon word
+  pairs, also when run together or encoded. It misses paraphrases, translations, a secret split over several
+  searches, and a single ordinary lowercase word. It covers searches the model writes, not the automatic
+  search of personas without tools, which sends the words you typed. Links in a reply aren't checked:
+  read the address before opening one.
 - **No login.** With no API key, any local program has owner access, including to the
   Grove account signed in on the Community page. Setting a key needs every
   client updated; there is no login screen yet, and the WebSocket sends the key as a

@@ -202,7 +202,7 @@ class Gateway:
         pending = PendingApproval(
             request_id=event["request_id"], session=key, tool=event.get("tool", ""),
             arguments=event.get("arguments") or {}, tier=event.get("tier", ""), held_for_http=hold_for_http,
-            metadata={field: event[field] for field in ("server", "intent_digest", "expires_in_seconds") if field in event},
+            metadata={field: event[field] for field in ("server", "intent_digest", "expires_in_seconds", "reason") if field in event},
         )
         self._approvals[pending.request_id] = pending
         if not hold_for_http and not self.has_approver(key):

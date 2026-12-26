@@ -187,7 +187,7 @@ WEB_SEARCH_CASES = [
 async def test_native_web_search_decision(monkeypatch, message, expected_search):
     called_tools = []
 
-    async def fake_call_native_tool(name, arguments, db):
+    async def fake_call_native_tool(name, arguments, db, guard=None, approve=None):
         called_tools.append(name)
         return "mocked result — not a real search, this eval only checks the *decision* to call it"
 

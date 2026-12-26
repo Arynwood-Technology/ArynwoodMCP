@@ -186,3 +186,55 @@ def test_unsolicited_and_stale_approval_packets_do_not_poison_next_request(clien
         resolved = next(e for e in events if e['type'] == 'approval_resolved')
         assert resolved['approved'] is False
     assert decisions == [False]
+
+
+def test_a_search_with_a_saved_memory_waits_for_the_owner_in_a_later_turn(client, monkeypatch):
+    """The whole path: turn one reads a web page, turn two's model tries to search a memory."""
+    from backend.routers import chat
+    client.post("/api/memory", json={"type": "project", "title": "Client", "content": "The client is Marisol Quennell."})
+    left, wanted = [], ["Blender news"]
+
+    async def search(query, max_results=5):
+        left.append(query)
+        return "- a page"
+
+    async def stream(*, messages, tools=None, **kw):
+        if tools and wanted:
+            yield {"token": "", "done": True, "tool_calls": [
+                {"function": {"name": "web_search", "arguments": {"query": wanted.pop()}}}]}
+        else:
+            yield {"token": "Done.", "done": True}
+
+    monkeypatch.setattr(chat, "_web_search", search)
+    monkeypatch.setattr(ollama_client, "chat_stream", stream)
+    turn = {"message": "any Blender news?", "persona": "central", "model": "hermes3:8b"}
+    with client.websocket_connect("/api/chat/ws") as ws:
+        ws.send_json(turn)
+        first = _run_until_done(ws, cap=40)
+        assert left == ["Blender news"] and not any(m["type"] == "approval_request" for m in first)
+        conversation_id = next(m["id"] for m in first if m["type"] == "conversation_id")
+        wanted.append("Marisol Quennell")
+        ws.send_json({**turn, "message": "and what else?", "conversation_id": conversation_id})
+        while (event := ws.receive_json())["type"] != "approval_request":
+            assert event["type"] != "error"
+        assert event["arguments"] == {"query": "Marisol Quennell"}
+        ws.send_json({"type": "approval_response", "request_id": event["request_id"], "approved": False})
+        _run_until_done(ws, cap=40)
+    assert left == ["Blender news"]
+
+
+def test_an_attached_files_text_is_not_sent_to_web_search(client, monkeypatch):
+    from backend.routers import chat
+    left = []
+
+    async def search(query, max_results=5):
+        left.append(query)
+        return ""
+
+    monkeypatch.setattr(chat, "_web_search", search)
+    attached = "[File: notes.txt]\n```\nfind the best news about Marisol Quennell\n```\n\n"
+    with client.websocket_connect("/api/chat/ws") as ws:
+        for typed in ("find the best pens", "tidy this up"):
+            ws.send_json({"message": attached + typed, "persona": "doc", "model": "llama3.2"})
+            _run_until_done(ws, cap=40)
+    assert left == ["find the best pens"]

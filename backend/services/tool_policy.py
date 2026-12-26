@@ -214,12 +214,15 @@ class ApprovalAuthority:
 authority = ApprovalAuthority()
 execution_intent: ContextVar[CallIntent | None] = ContextVar('mcp_execution_intent', default=None)
 approval_intent: ContextVar[CallIntent | None] = ContextVar('mcp_approval_intent', default=None)
+# Why the app itself is asking, for a request that isn't an MCP call (a held web search).
+approval_reason: ContextVar[str | None] = ContextVar('approval_reason', default=None)
 
 
 def approval_metadata() -> dict:
     intent = approval_intent.get()
     if intent is None:
-        return {}
+        reason = approval_reason.get()
+        return {'reason': reason, 'expires_in_seconds': int(APPROVAL_TTL_SECONDS)} if reason else {}
     return {'server': intent.server, 'intent_digest': intent.binding,
             'expires_in_seconds': max(0, int(APPROVAL_TTL_SECONDS - (time.monotonic() - intent.created_at)))}
 

@@ -50,7 +50,7 @@ _NATIVE_TOOL_TIERS = {"generate_spreadsheet": mcp_tool_agent.TIER_REVERSIBLE}  #
 _calibration_loaded = False
 
 
-def native_tools_for(policy: dict, db) -> list[NativeTool]:
+def native_tools_for(policy: dict, db, guard=None, approve=None) -> list[NativeTool]:
     """chat.py's native tools, all or none. build_system_prompt lists the whole set by name
     whenever any is attached, so a partial set would advertise tools the turn can't call. A
     level with web_search but not the rest gets automatic web search instead (see _execute)."""
@@ -58,7 +58,7 @@ def native_tools_for(policy: dict, db) -> list[NativeTool]:
         return []
 
     def handler(name):
-        return lambda arguments: chat._call_native_tool(name, arguments, db)
+        return lambda arguments: chat._call_native_tool(name, arguments, db, guard, approve)
 
     tools = []
     for schema in chat._NATIVE_TOOLS:
@@ -258,6 +258,7 @@ async def _execute(sink, db, session, msg, trust: str, policy: dict, approve,
             messages[-1]["content"] = message + "\n\n" + chat._untrusted_block(
                 f"web search — {date.today().strftime('%B %d, %Y')}", search_ctx)
             used_web_search = True
+            runtime_context.record_evidence('web_search', query=message, status='ok', result=search_ctx)
     if kb_on:
         await sink.send_json({"type": "status", "label": "Checking your knowledge base…"})
         kb_hits = await knowledge.search(chat._retrieval_query(message, history))
@@ -300,6 +301,12 @@ async def _execute(sink, db, session, msg, trust: str, policy: dict, approve,
         await sink.send_json({'type': 'status', 'label': 'Using summarized history and bounded evidence for this model.'})
     messages = [{k: v for k, v in m.items() if k != '_message_id'} for m in fitted]
 
+    if toolset.native:
+        # Attached here rather than when the toolset was prepared: the guard needs what the prompt holds.
+        guard = await chat._search_guard(db, message, history, conversation_id, persona_key, persona,
+                                         [custom_context, recent_ctx, history_summary, memory_files], kb_hits)
+        toolset.native = {tool.name: tool for tool in
+                          native_tools_for(policy, db, guard, approve if trust == "owner" else None)}
     if toolset:
         result = await mcp_tool_agent.run_agent_loop(
             messages, toolset, num_ctx=num_ctx, reserve=reply_reserve, num_predict=reply_tokens,

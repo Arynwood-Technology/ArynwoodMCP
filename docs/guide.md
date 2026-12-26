@@ -141,7 +141,20 @@ Every message type and field: [API reference, chat WebSocket](api/README.md#chat
 `status` is purely informational (drives the "what Arynwood is doing" indicator in the
 UI). `context_used` is sent once, right before the reply streams, only when there's
 something to disclose. `approval_request` pauses the turn — see "MCP Tool-Calling"
-below for what requires it.
+below for what requires it. A web search that contains private text sends one too, with `tier`
+`private_search` and a `reason` saying which words matched.
+
+### When Arynwood stops a search or a picture
+
+**Why did Arynwood ask before searching?** The conversation had read something you didn't write, such as a web
+page or a document, and the next search contained words from your memories, notes, files or earlier messages.
+A page can plant instructions to make that happen. If the search is what you want, choose **Send this search**.
+
+**What happens if I choose Don't send?** That search never leaves your computer. Arynwood answers from what it
+already has, and won't ask about another private search until your next message.
+
+**Why do pictures wait for a click?** Loading a picture tells its website the full address, and a planted
+instruction can hide your data in that address. Check the address shown, then choose **Load picture**.
 
 ### Personas
 

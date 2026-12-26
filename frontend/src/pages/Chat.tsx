@@ -15,6 +15,7 @@ import { getConversations, getConversationRuns, getMessages, deleteConversation,
 import type { Message } from '../lib/api'
 import { ChatSocket } from '../lib/ws'
 import { EvidenceSummary } from '../components/chat/EvidenceSummary'
+import { ApprovalCard, type PendingApproval } from '../components/chat/ApprovalCard'
 import { ReplyImage } from '../components/chat/ReplyImage'
 
 interface ActionResult {
@@ -490,9 +491,7 @@ export function Chat() {
   // Set while the backend is paused mid-turn waiting on an approval decision
   // (roadmap 2.3) — the request is answered, not a new chat message, so it gets
   // its own state and its own send path (ChatSocket.sendApprovalResponse).
-  const [pendingApproval, setPendingApproval] = useState<
-    { requestId: string; tool: string; arguments: Record<string, unknown>; tier: string; server?: string } | null
-  >(null)
+  const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null)
   const wsRef = useRef<ChatSocket | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const lastMsgIdRef = useRef<number>(0)
@@ -608,7 +607,7 @@ export function Chat() {
           }
         } else if (msg.type === 'approval_request') {
           setPendingApproval({
-            requestId: msg.request_id, tool: msg.tool, arguments: msg.arguments, tier: msg.tier, server: msg.server,
+            requestId: msg.request_id, tool: msg.tool, arguments: msg.arguments, tier: msg.tier, server: msg.server, reason: msg.reason,
           })
         } else if (msg.type === 'approval_resolved') {
           setPendingApproval(pending => pending?.requestId === msg.request_id ? null : pending)
@@ -916,31 +915,7 @@ export function Chat() {
 
         <div className="flex flex-col gap-2 border-t border-border bg-surface px-5 pt-2 pb-3">
           {pendingApproval && (
-            <div role="alertdialog" aria-labelledby="approval-title"
-              className="rounded-[10px] border border-danger/35 bg-danger/8 px-3.5 py-3">
-              <div className="mb-1.5 flex items-baseline gap-2">
-                <h2 id="approval-title" className="m-0 text-[13px] font-bold text-danger">Approval needed</h2>
-                <span className="rounded border border-danger/40 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[0.04em] text-danger">
-                  {pendingApproval.tier.replace('_', ' ')}
-                </span>
-              </div>
-              <p className="m-0 mb-1 text-[12.5px] text-text">
-                {assistantName} wants to run <code className="rounded bg-surface2 px-1.5 py-px font-mono">{pendingApproval.server ? `${pendingApproval.server}.${pendingApproval.tool}` : pendingApproval.tool}</code>
-              </p>
-              {Object.keys(pendingApproval.arguments).length > 0 && (
-                <pre className="m-0 mb-2.5 max-h-25 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface2 px-2 py-1.5 font-mono text-[11px] text-muted">
-                  {JSON.stringify(pendingApproval.arguments, null, 2)}
-                </pre>
-              )}
-              <div className="flex gap-2">
-                <Button variant="danger" size="lg" className="text-[12.5px]" onClick={() => respondToApproval(true)}>
-                  Approve
-                </Button>
-                <Button variant="secondary" size="lg" className="text-[12.5px]" onClick={() => respondToApproval(false)}>
-                  Deny
-                </Button>
-              </div>
-            </div>
+            <ApprovalCard request={pendingApproval} assistantName={assistantName} onAnswer={respondToApproval} />
           )}
 
           {attachment && (

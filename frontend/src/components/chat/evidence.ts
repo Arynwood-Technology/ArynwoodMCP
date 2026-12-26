@@ -44,6 +44,11 @@ export function summarizeEvidence(evidence: EvidenceItem[]): EvidenceLine[] {
         else lines.push({ text: `Web search for “${query}”: ${hits} result${hits === 1 ? '' : 's'}` })
         break
       }
+      case 'search_check':
+        lines.push(e.approved === true
+          ? { text: `You allowed a search that carried private text: “${str(e.query)}”` }
+          : { text: `A search that carried private text was not sent: “${str(e.query)}”`, warn: true })
+        break
       case 'tool':
         lines.push({
           text: `${str(e.server) || 'Tool'} · ${str(e.tool)} — ${str(e.outcome) || 'done'}`,
