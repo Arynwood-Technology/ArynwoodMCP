@@ -15,6 +15,7 @@ import { getConversations, getConversationRuns, getMessages, deleteConversation,
 import type { Message } from '../lib/api'
 import { ChatSocket } from '../lib/ws'
 import { EvidenceSummary } from '../components/chat/EvidenceSummary'
+import { ReplyImage } from '../components/chat/ReplyImage'
 
 interface ActionResult {
   name: string
@@ -71,6 +72,9 @@ const mdComponents = {
        className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
       {children}
     </a>
+  ),
+  img: ({ src, alt }: { src?: string | Blob; alt?: string }) => (
+    <ReplyImage src={typeof src === 'string' ? src : undefined} alt={alt} />
   ),
   hr: () => <hr className="my-2.5 border-none border-t border-border" />,
   blockquote: ({ children }: { children?: React.ReactNode }) => (

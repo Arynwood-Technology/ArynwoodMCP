@@ -9,6 +9,13 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+### Security
+
+- Pictures in a chat reply no longer load by themselves. A web page or document could plant
+  instructions that made the model write private text, such as a saved memory, into a picture's
+  address, and showing the reply would have requested that address. Each picture now shows its full
+  address and waits for **Load picture**.
+
 ### Added
 
 - The app says when its screens and its backend are different releases: a notice at the top of the
