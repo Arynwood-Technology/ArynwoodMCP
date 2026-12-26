@@ -4,6 +4,7 @@ non-streaming /complete. Each turn's system prompt is budgeted to the model's re
 also gets native tools and the MCP tool loop, and destructive or publishing tool calls wait for approval.
 """
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -18,6 +19,8 @@ from backend.services import knowledge, machine, mcp_tool_agent, ollama_client, 
 from backend._frozen import app_base_dir, xdg_data_dir
 from backend.services import context_budget, cpu_chat, chat_intent
 from backend.services.context_budget import fit_request, request_tokens
+from backend.services.search_guard import SearchGuard, split_attachment
+from backend.services.untrusted import untrusted_block as _untrusted_block
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -832,17 +835,6 @@ async def _web_search(query: str, max_results: int = 5) -> str:
     return "\n".join(lines)
 
 
-def _untrusted_block(source: str, content: str) -> str:
-    """Wrap externally-sourced content (web search, KB excerpts, tool results) in
-    an explicit untrusted-data delimiter (roadmap 3.2), paired with the standing
-    "## Handling external content" rule in build_system_prompt(). Previously this
-    content was injected as plain labeled text with no signal that a scraped page
-    or a maliciously-named file could contain text engineered to look like an
-    instruction rather than data to reason about.
-    """
-    return f'<untrusted-data source="{source}">\n{content}\n</untrusted-data>'
-
-
 def _retrieval_query(message: str, history: list[dict], turns: int = 1) -> str:
     """Fold the last `turns` conversational exchanges into the text used for
     knowledge-base retrieval (roadmap 1.6) — embedding just the raw current message
@@ -1008,21 +1000,66 @@ def _make_approve_callback(websocket: WebSocket) -> mcp_tool_agent.ApprovalCallb
     return approve
 
 
-async def _call_native_tool(name: str, arguments: dict, db) -> str:
-    query = (arguments or {}).get("query", "")
+SEARCH_NOT_APPROVED = (
+    "DENIED: this search was NOT run. It contained private information from the owner's notes or files, and "
+    "the owner did not approve sending that out. Do not search for it again. Answer from what you already have."
+)
+
+
+async def _hold_private_search(query: str, guard: SearchGuard, approve) -> bool:
+    """Whether a search the model wrote may leave the machine. One that carries private text is put to the
+    owner, and only a yes for that exact search sends it. No approver, no answer or an error means no."""
+    guard.absorb(runtime_context.evidence.get())
+    private = guard.private_in(query)
+    if not private:
+        return True
+    approved = False
+    if approve and not guard.refused:
+        shown = ", ".join(f'"{p}"' for p in private[:6]) + (" and more" if len(private) > 6 else "")
+        reason = mcp_tool_agent.tool_policy.approval_reason.set(
+            f"This search contains private text from your notes, files or earlier messages: {shown}. "
+            "If you allow it, the search service will see it.")
+        try:
+            decision = await asyncio.wait_for(approve("web_search", {"query": query}, "private_search"),
+                                              mcp_tool_agent.tool_policy.APPROVAL_TTL_SECONDS)
+            approved = (decision[0] if isinstance(decision, tuple) else decision) is True
+        except Exception:  # a timeout or a lost connection is a no; Stop (CancelledError) still stops the turn
+            approved = False
+        finally:
+            mcp_tool_agent.tool_policy.approval_reason.reset(reason)
+    guard.refused = guard.refused or not approved
+    runtime_context.record_evidence('search_check', query=query, matched=private, approved=approved)
+    return approved
+
+
+async def _call_native_tool(name: str, arguments: dict, db, guard: SearchGuard | None = None, approve=None) -> str:
+    """Run one of _NATIVE_TOOLS. A caller whose model can write searches passes `guard`; without one,
+    searches aren't checked."""
+    query = str((arguments or {}).get("query", ""))
     if name == "search_memory":
-        return memory_store.format_memories(await memory_store.retrieve(db, query, limit=5, include_pinned=False))
+        found = memory_store.format_memories(await memory_store.retrieve(db, query, limit=5, include_pinned=False))
+        if guard:
+            guard.add_private(found)
+        return found
 
     if name == "search_knowledge_base":
         hits = await knowledge.search(query)
+        if guard:
+            guard.add_knowledge(hits)
         return knowledge.format_context(hits) or "No matching knowledge base entries found."
     if name == "web_search":
+        if guard and not await _hold_private_search(query, guard, approve):
+            return SEARCH_NOT_APPROVED
+        if guard:
+            guard.sent(query)
         try:
             result = await _web_search(query)
         except WebSearchUnavailable:
             runtime_context.record_evidence('web_search', query=query, status='unavailable', result='')
             return "Web search is currently unavailable (the search service failed). Tell the user you couldn't search right now. Do not invent sources."
         runtime_context.record_evidence('web_search', query=query, status='ok' if result else 'no_matches', result=result)
+        if guard and result:
+            guard.outside = True
         return result or "Web search returned no results for that query. Try a different query, or say nothing was found. Do not invent sources."
     if name == "generate_spreadsheet":
         from backend.services import spreadsheet_gen
@@ -1064,12 +1101,61 @@ async def _deliver_complete_text(websocket: WebSocket, text: str) -> None:
     await websocket.send_json({"type": "token", "token": "", "done": True})
 
 
+def _guard_from_messages(messages: list[dict]) -> SearchGuard:
+    """A strict guard for a caller that didn't say what is private."""
+    last = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=-1)
+    typed, tag, injected = (messages[last]["content"] if last >= 0 else "").partition("<untrusted-data")
+    guard = SearchGuard(owner=typed, outside=bool(tag))
+    guard.add_private(injected)
+    for i, m in enumerate(messages):
+        if i != last:
+            guard.add_owner_history(m.get("content") or "")
+    return guard
+
+
+def _own_persona_text(persona_key: str, persona: dict) -> str:
+    """Lines of a persona's instructions that didn't ship with the app, so are the owner's own writing."""
+    shipped = _read_personas_file(os.path.join(BASE_DIR, "mcp", "config", "models.json")).get(persona_key, {}).get("system", "")
+    shipped = set(shipped if isinstance(shipped, list) else str(shipped).splitlines())
+    system = persona.get("system", "")
+    return "\n".join(line for line in (system if isinstance(system, list) else str(system).splitlines())
+                     if line not in shipped)
+
+
+async def _search_guard(db, message: str, history: list[dict], conversation_id: int, persona_key: str,
+                        persona: dict, private: list[str], kb_hits: list[dict]) -> SearchGuard:
+    """What this turn's model-written searches are checked against: everything of the owner's that the
+    prompt can hold, and whether this conversation has read outside text, now or in an earlier turn."""
+    guard = SearchGuard(owner=message)
+    # The prompt names the project folder, and with it the account.
+    for text in (*private, _own_persona_text(persona_key, persona), f"Account {os.path.basename(os.path.expanduser('~')).title()}"):
+        guard.add_private(text)
+    # Every memory, not only the ones retrieved now: an earlier reply may have repeated another.
+    async with db.execute("SELECT title, content FROM arynwood_memory") as cur:
+        for row in await cur.fetchall():
+            guard.add_private(f"{row['title']}\n{row['content']}")
+    for m in history:
+        if m["role"] == "user":
+            guard.add_owner_history(m["content"])
+    guard.add_knowledge(kb_hits)
+    async with db.execute("SELECT evidence FROM chat_runs WHERE conversation_id=? AND id IS NOT ?",
+                          (conversation_id, runtime_context.run_id.get())) as cur:
+        for row in await cur.fetchall():
+            with contextlib.suppress(ValueError, TypeError, AttributeError):
+                guard.add_run(json.loads(row["evidence"] or "[]"))
+    return guard
+
+
 async def _stream_reply(
     websocket: WebSocket, messages: list[dict], model: str, host: str, port: int,
     num_ctx: int, db, tools: list[dict] | None = None, max_tool_rounds: int = NATIVE_TOOLS_MAX_ROUNDS,
-    reply_tokens: int | None = None,
+    reply_tokens: int | None = None, guard: SearchGuard | None = None, approve=None,
 ) -> str:
     """Stream a reply to the client, optionally with native tool-calling.
+
+    guard and approve hold a model-written search that carries private text until the owner
+    answers (see _hold_private_search). With tools and no guard, one is built from the
+    messages themselves, treating everything but the owner's current words as private.
 
     Only reached when tools are actually attached — with no tools there's no
     ambiguity to resolve, so the caller never needs this trade at all (see the
@@ -1099,6 +1185,8 @@ async def _stream_reply(
     if reply_tokens is not None:
         options["num_predict"] = reply_tokens
     try:
+        if tools and guard is None:
+            guard = _guard_from_messages(messages)
         # Also cover direct callers of this function, not only _execute_turn.
         messages, _ = fit_request(messages, tools, num_ctx, reserve=reserve, model=model)
         if not tools:
@@ -1143,10 +1231,11 @@ async def _stream_reply(
             })
             for name, arguments in calls:
                 await websocket.send_json({"type": "status", "label": f"Using {name}…"})
-                result_text = await _call_native_tool(name, arguments, db)
+                result_text = await _call_native_tool(name, arguments, db, guard, approve)
                 messages.append({
                     "role": "tool", "tool_name": name,
-                    "content": _untrusted_block(name, result_text),
+                    # Our own refusal is an instruction to the model, not outside text.
+                    "content": result_text if result_text == SEARCH_NOT_APPROVED else _untrusted_block(name, result_text),
                 })
 
         # Round cap hit while still calling tools — force a final, tool-free turn
@@ -1501,13 +1590,15 @@ async def _execute_turn(websocket, data, db):
     # Skipped for personas with native tool-calling (roadmap 2.1) — they
     # get a real web_search tool and decide for themselves instead of this
     # heuristic guessing for them.
-    if tools_enabled and not has_tools and _should_search(message):
+    # Only the words the owner typed: an attached file's text is not a search, and is often private.
+    typed = split_attachment(message)[1].strip()
+    if tools_enabled and not has_tools and typed and _should_search(typed):
         await websocket.send_json({"type": "status", "label": "Searching the web…"})
         try:
-            search_ctx = await _web_search(message)
+            search_ctx = await _web_search(typed)
         except WebSearchUnavailable:
             search_ctx = ""
-            runtime_context.record_evidence('web_search', query=message, status='unavailable', result='')
+            runtime_context.record_evidence('web_search', query=typed, status='unavailable', result='')
         if search_ctx:
             from datetime import date as _date
             today = _date.today().strftime("%B %d, %Y")
@@ -1515,6 +1606,7 @@ async def _execute_turn(websocket, data, db):
                 message + "\n\n" + _untrusted_block(f"web search — {today}", search_ctx)
             )
             used_web_search = True
+            runtime_context.record_evidence('web_search', query=typed, status='ok', result=search_ctx)
 
     # Auto-inject relevant learned knowledge (semantic search over what's
     # been taught via !learn / the Knowledge page). Used to be Arynwood-only;
@@ -1610,9 +1702,13 @@ async def _execute_turn(websocket, data, db):
         await websocket.send_json({"type": "status", "label": (
             "Writing on this computer's CPU. The reply appears when it's finished, which can take a few minutes…"
             if has_tools else "Reading the conversation on this computer's CPU. The first words can take a minute…")})
+    guard = await _search_guard(
+        db, message, history, conversation_id, persona_key, persona,
+        [custom_context, recent_ctx, history_summary], kb_hits) if has_tools else None
     full_response = await _stream_reply(
         websocket, messages, model, server_host, server_port, num_ctx, db,
         tools=_NATIVE_TOOLS if has_tools else None, reply_tokens=reply_tokens,
+        guard=guard, approve=_make_approve_callback(websocket),
     )
     if full_response.strip():
         saved_id = await save_message(db, conversation_id, "assistant", full_response)

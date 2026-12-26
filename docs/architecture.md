@@ -198,7 +198,8 @@ WebSocket protocol:
   Server → { type: "conversation_id", id }
            { type: "status", label }                              — "what's happening" before the reply streams
            { type: "context_used", web_search, kb_sources, tool_servers }  — evidence for the reply, sent once
-           { type: "approval_request", request_id, tool, arguments, tier } — pauses the turn; needs approval_response
+           { type: "approval_request", request_id, tool, arguments, tier, reason? } — pauses the turn; needs approval_response.
+             tier "private_search" is a web search holding private text (backend/services/search_guard.py)
            { type: "approval_resolved", request_id, tool, approved }
            { type: "token", token, done }
            { type: "turn_completed", run_id, status, evidence }    — before the final done token

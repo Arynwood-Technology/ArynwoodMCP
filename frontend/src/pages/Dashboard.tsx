@@ -10,6 +10,7 @@ import { useAppStore } from '../store/useAppStore'
 import { getServers, serverAddress, uploadFile } from '../lib/api'
 import { useChooseServer } from '../lib/useChooseServer'
 import { ChatSocket } from '../lib/ws'
+import { ApprovalCard, type PendingApproval } from '../components/chat/ApprovalCard'
 
 // ── Quick links ───────────────────────────────────────────────────────────────
 
@@ -65,6 +66,7 @@ function ArynwoodChat() {
   const [modelDraft, setModelDraft]     = useState('')
   const [attachment, setAttachment]     = useState<{ name: string; text: string } | null>(null)
   const [uploading, setUploading]       = useState(false)
+  const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null)
   const wsRef     = useRef<ChatSocket | null>(null)
   const convRef   = useRef<number | null>(dashConvId)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -72,9 +74,13 @@ function ArynwoodChat() {
   const navigate  = useNavigate()
 
   const chooseServer = useChooseServer()
-  // AppShell picks the starting server (the owner's saved choice); this only fills the list.
+  // AppShell picks the starting server (the owner's saved choice); this only fills the list. Asked once:
+  // an empty answer is a new empty list, which would otherwise ask again without end.
+  const askedForServers = useRef(false)
   useEffect(() => {
-    if (servers.length === 0) getServers().then(setServers).catch(() => {})
+    if (servers.length > 0 || askedForServers.current) return
+    askedForServers.current = true
+    getServers().then(setServers).catch(() => {})
   }, [servers, setServers])
 
   useEffect(() => { streamingRef.current = streaming }, [streaming])
@@ -90,8 +96,14 @@ function ArynwoodChat() {
             bufRef.current = ''; setStreamBuf('')
             setMsgs(p => [...p, { id: Date.now(), role: 'assistant', text }]); setStreaming(false)
           } else { setStreamBuf(bufRef.current) }
+        } else if (msg.type === 'approval_request') {
+          setPendingApproval({
+            requestId: msg.request_id, tool: msg.tool, arguments: msg.arguments, tier: msg.tier, server: msg.server, reason: msg.reason,
+          })
+        } else if (msg.type === 'approval_resolved') {
+          setPendingApproval(pending => pending?.requestId === msg.request_id ? null : pending)
         } else if (msg.type === 'error') {
-          setStreaming(false); setStreamBuf('')
+          setPendingApproval(null); setStreaming(false); setStreamBuf('')
           setMsgs(p => [...p, { id: Date.now(), role: 'error', text: msg.message }])
         }
       },
@@ -103,7 +115,7 @@ function ArynwoodChat() {
           setMsgs(p => [...p, { id: Date.now(), role: 'error', text: 'Connection lost — the reply was interrupted. Reconnecting…' }])
         }
         bufRef.current = ''
-        setWsReady(false); setStreaming(false); setStreamBuf('')
+        setPendingApproval(null); setWsReady(false); setStreaming(false); setStreamBuf('')
       },
     )
     ws.connect(); wsRef.current = ws; return () => ws.disconnect()
@@ -132,6 +144,12 @@ function ArynwoodChat() {
     setMsgs(p => [...p, { id: Date.now(), role: 'user', text: attachment ? `📎 ${attachment.name}${text ? ` — ${text}` : ''}` : text }])
     wsRef.current?.send({ message: fullMessage, persona: 'central', model: activeModel, server_id: activeServer?.id, server_host: activeServer?.host ?? 'localhost', server_port: activeServer?.port ?? 11434, conversation_id: convRef.current ?? undefined })
   }, [input, attachment, streaming, wsReady, activeServer, activeModel, setMsgs])
+
+  const answerApproval = (approved: boolean) => {
+    if (!pendingApproval) return
+    wsRef.current?.sendApprovalResponse(pendingApproval.requestId, approved)
+    setPendingApproval(null)
+  }
 
   const modelServers = servers.filter(s => s.enabled)
   const canSend = wsReady && !!activeServer && !streaming && (!!input.trim() || !!attachment)
@@ -216,6 +234,12 @@ function ArynwoodChat() {
           </div>
         )}
       </div>
+
+      {pendingApproval && (
+        <div className="mt-1.5">
+          <ApprovalCard request={pendingApproval} assistantName="Arynwood" onAnswer={answerApproval} />
+        </div>
+      )}
 
       {/* Attachment */}
       {attachment && (

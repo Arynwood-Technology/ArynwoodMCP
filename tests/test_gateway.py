@@ -460,6 +460,33 @@ async def test_owner_turn_runs_tools_mid_reply(make_gateway, kdenlive, monkeypat
         await gen.aclose()
 
 
+async def test_a_private_search_is_refused_with_nobody_to_ask(make_gateway, monkeypatch):
+    left = []
+
+    async def web(query, max_results=5):
+        left.append(query)
+        return "- a page"
+
+    monkeypatch.setattr(chat, "_web_search", web)
+    monkeypatch.setattr(mcp_tool_agent, "select_servers", _select_nothing)
+    await _seed_private_context()
+    gen, db = await _db()
+    try:
+        await db.execute("DELETE FROM arynwood_memory WHERE title='Guard test'")
+        await db.execute("INSERT INTO arynwood_memory (title, content) VALUES ('Guard test', 'Client: Marisol Quennell')")
+        await db.commit()
+    finally:
+        await gen.aclose()
+
+    def call(query):
+        return json.dumps({"name": "web_search", "arguments": {"query": query}})
+
+    requests = _script(monkeypatch, [call("Blender news"), call("Marisol Quennell"), "Done."])
+    result = await make_gateway().submit(InboundMessage(session=await _owner_key(), text="any Blender news?"))
+    assert result.reply == "Done." and left == ["Blender news"]
+    assert "DENIED" in [m for m in requests[2]["messages"] if m["role"] == "tool"][-1]["content"]
+
+
 async def test_agent_config_use_tools_off_applies_to_gateway_turns(make_gateway, kdenlive, monkeypatch):
     searches = []
 

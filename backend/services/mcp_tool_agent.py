@@ -53,6 +53,7 @@ from backend.routers.mcp_proxy import _load_servers, _mcp_post
 from backend.services import ollama_client, telemetry
 from backend.services.context_budget import fit_request
 from backend.services.gpu_jobs import gpu_queue
+from backend.services.untrusted import untrusted_block
 
 # (tool_name, arguments, tier) -> True to allow a destructive/external-publish call. It may
 # instead return (approved, reason) so a "no" can say why: APPROVAL_TIMED_OUT or
@@ -745,12 +746,6 @@ def _as_function(tool: dict) -> dict:
 
 
 # ── Conversational loop ──────────────────────────────────────────────────────────
-
-
-def untrusted_block(source: str, content: str) -> str:
-    """Same delimiter as chat._untrusted_block (that module imports this one, so it can't be
-    imported from here): marks text that came from outside as data, never instructions."""
-    return f'<untrusted-data source="{source}">\n{content}\n</untrusted-data>'
 
 
 @dataclass

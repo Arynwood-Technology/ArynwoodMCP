@@ -50,7 +50,8 @@ async def test_structured_tool_call_executes_and_is_not_shown(monkeypatch):
     sink = chat._HttpSink()
     result = await chat._stream_reply(sink, [{'role':'user','content':'weather'}], 'm','h',1,8192,None,chat._NATIVE_TOOLS)
     assert result == sink.text == 'Found it.'
-    call.assert_awaited_once_with('web_search', {'query':'weather'}, None)
+    call.assert_awaited_once()
+    assert call.await_args.args[:3] == ('web_search', {'query':'weather'}, None)
 
 
 async def test_memory_collection_failure_is_nonfatal(monkeypatch):

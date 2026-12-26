@@ -92,7 +92,7 @@ One socket carries many turns. Send JSON text messages; anything that isn't a JS
 | `conversation_id` | `id` | A new conversation was created for this turn |
 | `status` | `label` | What is happening before the reply streams ("Checking your knowledge base…") |
 | `context_used` | `web_search`, `kb_sources` (`title`, `source`, `source_id`, `score`, `page_start`, `page_end`), `tool_servers` | What informed the reply; sent once before it streams, only when something did |
-| `approval_request` | `request_id`, `tool`, `arguments`, `tier`, and for MCP calls `server`, `intent_digest`, `expires_in_seconds` | A destructive or publishing tool call is waiting; answer with `approval_response` |
+| `approval_request` | `request_id`, `tool`, `arguments`, `tier`, and for MCP calls `server`, `intent_digest`, `expires_in_seconds` | A destructive or publishing tool call is waiting, or (tier `private_search`, with `reason` and `expires_in_seconds`) a web search holding private text; answer with `approval_response` |
 | `approval_resolved` | `request_id`, `tool`, `approved` | The decision, whichever way it was made |
 | `token` | `token`, `done` | Reply text; `done: true` comes after the reply is saved and `turn_completed` sent |
 | `turn_completed` | `run_id`, `status`, `evidence` | The run's evidence trail (also at [`GET /api/chat/conversations/{id}/runs`](http/chat.md#get-api-chat-conversations-conversation-id-runs)) |

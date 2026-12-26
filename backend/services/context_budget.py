@@ -110,7 +110,10 @@ def fit_request(messages: list[dict], tools, num_ctx: int, reserve: int = 1024,
         _, index, boundary = max(candidates)
         content = out[index]['content']
         keep = max(128, (len(content) - boundary) // 2)
-        out[index]['content'] = content[:boundary + keep] + '\n[Evidence shortened to fit context; retrieve a narrower excerpt.]'
+        kept = content[:boundary + keep]
+        if kept.count('<untrusted-data ') > kept.count('</untrusted-data>'):
+            kept += '\n</untrusted-data>'  # the cut took the closing tag; what follows isn't evidence
+        out[index]['content'] = kept + '\n[Evidence shortened to fit context; retrieve a narrower excerpt.]'
         shortened += 1
     return out, {'estimated_tokens': request_tokens(out, tools, model), 'budget_tokens': limit,
                  'dropped_turns': removed, 'shortened_blocks': shortened}

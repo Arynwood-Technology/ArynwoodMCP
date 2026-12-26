@@ -9,6 +9,30 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+## [0.5.6] — 2026-12-26
+
+### Security
+
+- Pictures in a chat reply no longer load by themselves. A web page or document could plant
+  instructions that made the model write private text, such as a saved memory, into a picture's
+  address, and showing the reply would have requested that address. Each picture now shows its full
+  address and waits for **Load picture**.
+- Text from web pages, documents, tools and other people can no longer write the `<untrusted-data>`
+  tag that marks it as outside material, so it can't end its own wrapper and pass as the app's or
+  the owner's words. Evidence shortened to fit a model keeps its closing tag. Chat and the tool loop
+  now share one wrapper (`backend/services/untrusted.py`).
+- A web search the model writes can't carry private text out unnoticed. Once a conversation has read
+  outside text (a web page, a learned document, an attached file, a tool's output), each search is
+  compared with your memories, notes, files and earlier messages. If it contains a name, number or phrase
+  from them that you didn't type in your current message, the turn pauses, shows you the exact search and
+  sends it only if you say so. With no answer, it isn't sent. Paraphrases aren't caught; see
+  [Known gaps](SECURITY.md#known-gaps).
+- Doc, Kona and Estra no longer send an attached file's text to the search service. Their automatic web
+  search uses only the words you typed.
+- Dependencies with published advisories: soupsieve 4.1.6, opentelemetry-api 1.46.2, certifi 2026.11.20,
+  and in the desktop shell serde_json 1.0.157, url 2.5.9, rustix 1.1.7 and cookie 0.18.4. The Vite
+  development server is updated too; it isn't part of the packages.
+
 ### Added
 
 - The app says when its screens and its backend are different releases: a notice at the top of the
@@ -17,6 +41,20 @@ them as a summary, not a precise record.
   out-of-date screens (#24). `/api/system/status` now reports `version`.
 - The Community page shows which Grove release its screens match ("Screens from Grove 0.7.5") beside
   the connected Grove's own version, so an out-of-date copy is visible without comparing screens.
+
+### Fixed
+
+- The Dashboard's small chat shows approval requests. Before, a request there stayed hidden and was
+  refused after two minutes.
+- With no model servers registered, the Dashboard no longer asks the backend for the list nonstop.
+- Design Center's **Download Instead**, and its download buttons for video results and LoRA files, saved
+  nothing in the desktop app while saying "Downloaded": the app's web view drops downloads started inside
+  a tool's frame. The app's window now saves them, into Downloads, and the same goes for Client Intake's
+  **Publish** (the generated website). Design Center's **Save Here** was not affected.
+- `scripts/verify-release.sh` and `scripts/sign-release.sh` read a relative `--key` path from the
+  folder they were run in. Before, both looked for it inside the release folder, so the documented
+  `--key old.asc` failed with "no such key file", and signing with a relative key reported a failure
+  after the files were already signed.
 
 ### Changed
 
