@@ -313,9 +313,9 @@ The Deploy page (route `/publish`) manages SSH/SFTP deployments to remote web se
 
 **Add a target**:
 - On the Deploy page (**Add Publish Server**) or with `POST /api/deploy/targets`
-- Host (IPv4 or IPv6), port, user, and an SSH key file or a password. The client tries the key file
-  (if set and present), then the SSH agent and your default keys (`~/.ssh/id_*`), then the password
-  (sent only when no key file is used)
+- Host (IPv4 or IPv6), port, user, and an SSH key file or a password. Only what you save here is used:
+  the key file if it exists, otherwise the password. Your SSH agent and other keys in `~/.ssh` are never
+  offered. With a key file, the password field holds the key's passphrase, which isn't sent
 - The server's host key must already be in `~/.ssh/known_hosts` (connect once with `ssh` to add it);
   an unknown or changed key is refused, never added
 - Only AES-CTR/AES-GCM ciphers and SHA-2 MACs are offered (`SSH_CIPHERS`, `SSH_MACS` in
@@ -323,7 +323,10 @@ The Deploy page (route `/publish`) manages SSH/SFTP deployments to remote web se
 - Passwords are stored unencrypted in `arynwood.db` (masked in the UI and the API): prefer a key
 - The user field starts as `root`; a user that can write only the web root is safer
 
-**Operations**: File upload, download, delete, directory listing. Path traversal protection enforced.
+**Operations**: File upload, download, delete, directory listing. Paths stay inside the web
+root, and a symlink leading out of it is refused.
+
+**Publish HTML Page**: the title, description and media address are shown as text; HTML typed there isn't run.
 
 ---
 

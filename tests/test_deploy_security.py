@@ -39,7 +39,7 @@ def test_upload_filename_cannot_supply_a_path(name):
 def test_ssh_uses_known_hosts_and_rejects_unknown_keys(monkeypatch):
     ssh = MagicMock()
     monkeypatch.setattr(deploy.paramiko, 'SSHClient', lambda: ssh)
-    deploy._open_sftp({'host': 'example.com'})
+    deploy._open_sftp({'host': 'example.com', 'password': 'pw'})
     ssh.load_system_host_keys.assert_called_once_with()
     policy = ssh.set_missing_host_key_policy.call_args.args[0]
     assert isinstance(policy, deploy.paramiko.RejectPolicy)
@@ -53,7 +53,7 @@ def test_weak_trusted_rsa_host_key_is_rejected_before_authentication(monkeypatch
     monkeypatch.setattr(deploy.paramiko, 'SSHClient', lambda: ssh)
 
     with pytest.raises(paramiko.SSHException, match='minimum strength'):
-        deploy._open_sftp({'host': 'example.com'})
+        deploy._open_sftp({'host': 'example.com', 'password': 'pw'})
 
     ssh.connect.assert_not_called()
     ssh.close.assert_called_once_with()
@@ -72,7 +72,7 @@ def test_connection_failure_closes_ssh(monkeypatch):
     ssh.connect.side_effect = deploy.paramiko.SSHException('Unknown server host key')
     monkeypatch.setattr(deploy.paramiko, 'SSHClient', lambda: ssh)
     with pytest.raises(deploy.paramiko.SSHException):
-        deploy._open_sftp({'host': 'example.com'})
+        deploy._open_sftp({'host': 'example.com', 'password': 'pw'})
     ssh.close.assert_called_once_with()
     ssh.open_sftp.assert_not_called()
 
@@ -95,7 +95,7 @@ def _offered(kind: str, preferred: tuple) -> list:
 def test_ssh_offers_only_modern_ciphers_and_macs(monkeypatch):
     ssh = MagicMock()
     monkeypatch.setattr(deploy.paramiko, 'SSHClient', lambda: ssh)
-    deploy._open_sftp({'host': 'example.com'})
+    deploy._open_sftp({'host': 'example.com', 'password': 'pw'})
     assert ssh.connect.call_args.kwargs['disabled_algorithms'] == deploy._disabled_algorithms()
     ciphers = _offered('ciphers', paramiko.Transport._preferred_ciphers)
     macs = _offered('macs', paramiko.Transport._preferred_macs)

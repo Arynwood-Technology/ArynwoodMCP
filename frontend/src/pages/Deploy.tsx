@@ -129,7 +129,7 @@ function ServerModal({ initial, onSave, onClose }: {
         </div>
 
         <div style={{ marginBottom: 10 }}>
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>Password <span style={{ color: '#9ca3af' }}>(only if no key)</span></label>
+          <label style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>Password <span style={{ color: '#9ca3af' }}>(or the key's passphrase)</span></label>
           <input type="password" value={form.password}
             onChange={e => set('password', e.target.value)} style={inp} />
         </div>

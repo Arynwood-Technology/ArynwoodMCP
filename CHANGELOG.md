@@ -9,6 +9,30 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+## [0.5.7] — 2026-12-26
+
+### Security
+
+Three problems in Deploy, reported privately by Serhii Shunko ([@ccsimplyspolit](https://github.com/ccsimplyspolit)). Thank you.
+
+- A page made with **Publish HTML Page** treats its title, description and media address as text. Before,
+  HTML or a script inside them ran for everyone who visited the page. The media address must be `http://`,
+  `https://` or a path on the site.
+- A symlink on the server can no longer take an upload, delete, listing, new folder or published page
+  outside the target's web root. Links that stay inside it still work.
+- Deploy signs in with only the key or password saved for that server. Before, it also offered the server
+  the keys in your SSH agent and `~/.ssh`, even when a password was saved.
+
+### Changed
+
+- A Deploy server saved with no key path and no password no longer connects. Edit it and add one. For a key
+  with a passphrase, enter the passphrase in the password field; it unlocks the key and isn't sent.
+- `POST /api/deploy/targets/{id}/publish-page` no longer takes `extra_html`, which no screen used.
+
+### Fixed
+
+- The footer of a published page links to this project.
+
 ## [0.5.6] — 2026-12-26
 
 ### Security
