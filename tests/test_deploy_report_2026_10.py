@@ -54,7 +54,7 @@ class _Files(paramiko.SFTPServerInterface):
     def mkdir(self, path, attr): return self._do(os.mkdir, path)
     def open(self, path, flags, attr):
         try:
-            f = os.fdopen(os.open(path, flags, 0o644), 'wb' if flags & (os.O_WRONLY | os.O_RDWR) else 'rb')
+            f = os.fdopen(os.open(path, flags, 0o600), 'wb' if flags & (os.O_WRONLY | os.O_RDWR) else 'rb')
         except OSError as e:
             return paramiko.SFTPServer.convert_errno(e.errno)
         handle = paramiko.SFTPHandle(flags)
