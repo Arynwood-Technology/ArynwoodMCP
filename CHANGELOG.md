@@ -9,6 +9,8 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+## [0.5.6] — 2026-12-26
+
 ### Security
 
 - Pictures in a chat reply no longer load by themselves. A web page or document could plant
@@ -27,6 +29,9 @@ them as a summary, not a precise record.
   [Known gaps](SECURITY.md#known-gaps).
 - Doc, Kona and Estra no longer send an attached file's text to the search service. Their automatic web
   search uses only the words you typed.
+- Dependencies with published advisories: soupsieve 4.1.6, opentelemetry-api 1.46.2, certifi 2026.11.20,
+  and in the desktop shell serde_json 1.0.157, url 2.5.9, rustix 1.1.7 and cookie 0.18.4. The Vite
+  development server is updated too; it isn't part of the packages.
 
 ### Added
 
