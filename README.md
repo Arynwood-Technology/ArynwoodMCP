@@ -18,14 +18,13 @@ calendars, files and community spaces.
 
 Arynwood MCP is an **open-source desktop alpha**, for one owner on one machine.
 Linux x86_64 AppImage and `.deb` packages and a Windows x64 installer are available.
-**0.5.5 is published, with signed checksums and verified build provenance.**
-Download it from [Releases](https://github.com/Arynwood-Technology/ArynwoodMCP/releases/tag/v0.5.5).
+**0.5.6 is published, with signed checksums and verified build provenance.**
+Download it from [Releases](https://github.com/Arynwood-Technology/ArynwoodMCP/releases/tag/v0.5.6).
 
-Version 0.5.5 is a security and maintenance release: Deploy checks SSH host-key
-strength before signing in, the desktop shell moves to Tauri 2.12.5, Python and
-frontend dependencies are updated, and every release now carries its build
-attestations as a file. Community's wish lamp is removed.
-[Release notes](docs/releases/0.5.5.md) · [Verification record](docs/releases/0.5.5-readiness.md).
+Version 0.5.6 is a security release: instructions planted in a web page or document can no
+longer make a chat reply send your private text out by itself. Pictures in replies wait for a
+click, and a web search holding private text waits for your yes.
+[Release notes](docs/releases/0.5.6.md) · [Verification record](docs/releases/0.5.6-readiness.md).
 
 Main requires pull requests and passing backend, frontend, API-reference and
 Windows checks. CodeQL and OpenSSF Scorecard run alongside the test workflows.
