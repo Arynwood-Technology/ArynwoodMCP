@@ -18,13 +18,13 @@ calendars, files and community spaces.
 
 Arynwood MCP is an **open-source desktop alpha**, for one owner on one machine.
 Linux x86_64 AppImage and `.deb` packages and a Windows x64 installer are available.
-**0.5.6 is published, with signed checksums and verified build provenance.**
-Download it from [Releases](https://github.com/Arynwood-Technology/ArynwoodMCP/releases/tag/v0.5.6).
+**0.5.7 is published, with signed checksums and verified build provenance.**
+Download it from [Releases](https://github.com/Arynwood-Technology/ArynwoodMCP/releases/tag/v0.5.7).
 
-Version 0.5.6 is a security release: instructions planted in a web page or document can no
-longer make a chat reply send your private text out by itself. Pictures in replies wait for a
-click, and a web search holding private text waits for your yes.
-[Release notes](docs/releases/0.5.6.md) · [Verification record](docs/releases/0.5.6-readiness.md).
+Version 0.5.7 is a security release for the Deploy page: published pages show your text as text,
+links on your web server can't lead Deploy out of the web folder, and only the login you saved is
+used. Since 0.5.6, planted instructions can't make a chat reply send your private text out by itself.
+[Release notes](docs/releases/0.5.7.md) · [Verification record](docs/releases/0.5.7-readiness.md).
 
 Main requires pull requests and passing backend, frontend, API-reference and
 Windows checks. CodeQL and OpenSSF Scorecard run alongside the test workflows.
