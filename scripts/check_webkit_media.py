@@ -106,7 +106,11 @@ async function mic() {
       for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
       e.outputBuffer.getChannelData(0).fill(0);
     };
-    src.connect(proc); proc.connect(ctx.destination); await ctx.resume(); await new Promise(r => setTimeout(r, 1500));
+    src.connect(proc); proc.connect(ctx.destination); await ctx.resume();
+    // PulseAudio's test source can take over 2 s to deliver its first sound, so wait for it (up to 8 s) instead of
+    // sampling a fixed 1.5 s. A device that stays silent still fails.
+    const deadline = performance.now() + 8000;
+    while (peak === 0 && performance.now() < deadline) await new Promise(r => setTimeout(r, 100));
     proc.onaudioprocess = null; proc.disconnect(); stream.getTracks().forEach(t => t.stop()); await ctx.close();
     out.frames = frames; out.peak = +peak.toFixed(3); out.ok = frames > 0 && peak > 0;
   } catch (e) { out.error = String(e && e.name || e) + ': ' + String(e && e.message || ''); out.ok = false; }
