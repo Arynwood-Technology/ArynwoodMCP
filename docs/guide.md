@@ -144,7 +144,7 @@ something to disclose. `approval_request` pauses the turn — see "MCP Tool-Call
 below for what requires it. A web search that contains private text sends one too, with `tier`
 `private_search` and a `reason` saying which words matched.
 
-### When Arynwood stops a search or a picture
+### When Arynwood stops a search, a link or a picture
 
 **Why did Arynwood ask before searching?** The conversation had read something you didn't write, such as a web
 page or a document, and the next search contained words from your memories, notes, files or earlier messages.
@@ -155,6 +155,13 @@ already has, and won't ask about another private search until your next message.
 
 **Why do pictures wait for a click?** Loading a picture tells its website the full address, and a planted
 instruction can hide your data in that address. Check the address shown, then choose **Load picture**.
+
+**Why does a link say "private text in link"?** Its address contains words from your memories, notes, files or
+earlier messages, and opening it would give them to that site. Select the link to see the address and the words.
+If it's a site you know, choose **Open anyway**. Links open normally when nothing private is found.
+
+**Why is a new memory "not in use"?** Arynwood wrote it after reading a web page, a document or a tool result,
+which may have told it what to write. Check it in the memory panel, then choose **Confirm** or delete it.
 
 ### Personas
 
@@ -178,11 +185,10 @@ Two different mechanisms, depending on persona:
 - **`central`**: a native tool the model calls itself when it decides a question
   needs current/changing information — no keyword matching, an actual judgment call
   made by the model each turn.
-- **Every other persona**: the older heuristic — a message containing one of ~19
-  trigger words (`search`, `look up`, `what is`, `latest`, `news`, `today`, `price`,
-  `best`, `tool`, etc.) gets DuckDuckGo results injected automatically. Known to
-  false-positive on generic phrasing; not yet worth native tool-calling for personas
-  whose models haven't been verified to call tools reliably.
+- **Every other persona** searches only when a sentence asks for it: "search the web for…", "look up…",
+  "google…", "find … online", or a question about the latest version, news, a price or who someone is that isn't
+  about you ("my latest chapter" doesn't count). Only that sentence is sent, up to 160 characters, never the
+  whole message or an attached file, and the status line shows it.
 
 ### Knowledge Base
 
@@ -240,8 +246,9 @@ toolset the model calls directly, no external server or approval step involved.
 
 The chat router parses `<remember>` blocks in AI responses and saves them to the
 `arynwood_memory` table — always as `status: "provisional"`, never auto-confirmed. A
-provisional memory still shows up in future system prompts (labeled "(unconfirmed)"
-so the model treats it as its own claim, not settled fact) but only counts as
+provisional memory from a conversation of only your own words still shows up in future system prompts
+(labeled "(unconfirmed)" so the model treats it as its own claim, not settled fact). One written after the
+conversation read outside text (`from_outside`) stays out of every prompt. Either counts as
 trusted once a human confirms it via `POST /api/memory/{id}/confirm` (the Chat page's
 memory panel has a one-click button for this). Memories also carry a `volatility`
 (`durable` vs `transient` — a stale transient one ages out of retrieval after about a

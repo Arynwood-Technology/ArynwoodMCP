@@ -43,9 +43,15 @@ _REVERSIBLE_PREFIXES = (
 # alongside detect_scenes for the same reason: analysis only, touches nothing.
 _READ_ONLY_NAMES = {"detect_scenes", "find_clip", "read_file", "search_code", "find_symbol", "git_status", "git_diff"}
 _REVERSIBLE_NAMES = {
-    "build_timeline", "export_subtitles", "extract_zone", "fill_frame",
+    "build_timeline", "fill_frame",
     "rebuild_clip_proxy", "relink_clip", "resize_composition", "resize_subtitle",
     "speech_recognition",
+}
+# These share a prefix with ordinary edits, but undo doesn't reliably bring back what they replace: another
+# project takes the place of the open one, content leaves the timeline, or a file on disk is overwritten.
+_DESTRUCTIVE_NAMES = {
+    "open_project", "load_project", "checkpoint_restore", "clear_timeline", "cut_clips", "extract_zone",
+    "replace_clip", "replace_scene", "export_subtitles",
 }
 # mcp_codebase.py's apply_patch mutates source and gets no entry here — it falls
 # through every table above to the TIER_DESTRUCTIVE catch-all below, which is
@@ -57,6 +63,8 @@ def classify_tool_tier(tool_name: str) -> str:
     name = tool_name.lower()
     if name in _READ_ONLY_NAMES:
         return TIER_READ_ONLY
+    if name in _DESTRUCTIVE_NAMES:
+        return TIER_DESTRUCTIVE
     if name in _REVERSIBLE_NAMES:
         return TIER_REVERSIBLE
     if name.startswith(_DESTRUCTIVE_PREFIXES):
@@ -135,6 +143,16 @@ def classify_mcp_tool(server: str, config: dict, name: str) -> str:
     return TIER_DESTRUCTIVE
 
 
+def classify_mcp_call(server: str, config: dict, name: str, arguments: dict) -> str:
+    """The tier of this exact call. Saving in place is routine; saving to a named path can overwrite any file."""
+    tier = classify_mcp_tool(server, config, name)
+    overrides = config.get('tool_tiers')
+    configured = isinstance(overrides, dict) and name in overrides
+    if server == 'kdenlive' and name.lower() == 'save_project' and arguments.get('file_path') and not configured:
+        return TIER_DESTRUCTIVE
+    return tier
+
+
 def requires_approval(tier: str) -> bool:
     return tier not in (TIER_READ_ONLY, TIER_REVERSIBLE)
 
@@ -180,7 +198,7 @@ def make_intent(server: str, config: dict, tool: str, arguments: dict,
     if problems:
         raise InvalidToolCall('; '.join(problems))
     return CallIntent(server, tool, canonical(config), canonical(arguments), canonical(schema),
-                      classify_mcp_tool(server, config, tool), caller, time.monotonic(),
+                      classify_mcp_call(server, config, tool, arguments), caller, time.monotonic(),
                       canonical(definition) if definition is not None else None)
 
 

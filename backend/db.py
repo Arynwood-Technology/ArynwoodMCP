@@ -241,6 +241,9 @@ _MIGRATIONS = [
     # in the UI instead of letting the two silently coexist with retrieval ranking
     # deciding by accident which one the model sees.
     "ALTER TABLE arynwood_memory ADD COLUMN conflict_with_id INTEGER",
+    # 1 when a model wrote the memory in a conversation that had read outside text (a web page, a document, a
+    # tool result), which may have told it what to write. Kept out of every prompt until the owner confirms it.
+    "ALTER TABLE arynwood_memory ADD COLUMN from_outside INTEGER NOT NULL DEFAULT 0",
     # Source versioning (roadmap 1.9): re-learning the same `source` string used to
     # create an unrelated second row with the older content still searchable
     # alongside it. superseded_by points at the newer source once that happens —

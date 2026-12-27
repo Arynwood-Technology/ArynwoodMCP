@@ -9,6 +9,19 @@ them as a summary, not a precise record.
 
 ## [Unreleased]
 
+## [0.5.8] — 2026-12-26
+
+### Security
+
+- Links in replies are checked before you can open them. In a chat that has read a web page, document or tool result, a
+  link whose address contains your private text shows the address and the words it found, and asks. Before, such a page
+  could hide your data in a link.
+- A memory Arynwood writes after reading a web page, document or tool result isn't used until you confirm it.
+- Doc, Kona and Estra search the web only when a sentence asks for it, and send only that sentence. Before, words like
+  "best" or "find" sent your whole message to the search service.
+- In Kdenlive, opening another project, replacing or cutting clips, clearing the timeline, restoring a checkpoint,
+  exporting subtitles and saving to a named file now need your approval.
+
 ### Changed
 
 - Dependency updates. Python: `paramiko` 5.1 (adds a post-quantum key exchange for Deploy's SSH connections, used when
@@ -16,6 +29,8 @@ them as a summary, not a precise record.
   updates, including CodeMirror, Radix, React Router and Zustand. Tests and builds: `jsdom` 30, which removes a
   `parse5` version with a known denial-of-service problem (test tooling only, never in the app), and newer
   GitHub Actions.
+- The desktop shell moves to Tauri 2.13 with the GTK 0.19 and WebKitGTK 3.1 bindings. That removes `glib` 0.18.5
+  (RUSTSEC-2024-0429) and the unmaintained `chrono` and `proc-macro-error`, which earlier releases listed as known issues.
 
 ## [0.5.7] — 2026-12-26
 

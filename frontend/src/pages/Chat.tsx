@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, type FC } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type FC } from 'react'
 import { Send, Square, Plus, Trash2, Settings2, Check, ChevronDown, ChevronRight, Brain, Pin, Search, Paperclip, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -17,6 +17,7 @@ import { ChatSocket } from '../lib/ws'
 import { EvidenceSummary } from '../components/chat/EvidenceSummary'
 import { ApprovalCard, type PendingApproval } from '../components/chat/ApprovalCard'
 import { ReplyImage } from '../components/chat/ReplyImage'
+import { ReplyLink } from '../components/chat/ReplyLink'
 
 interface ActionResult {
   name: string
@@ -63,16 +64,8 @@ const mdComponents = {
   ),
   strong: ({ children }: { children?: React.ReactNode }) => <strong className="font-bold">{children}</strong>,
   em: ({ children }: { children?: React.ReactNode }) => <em className="italic">{children}</em>,
-  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
-    // Every other markdown element here has a custom renderer except this one
-    // was missing — react-markdown's default <a> has no target, so clicking a
-    // link (e.g. a generated spreadsheet's download link) navigated this whole
-    // single-page app away to the raw file URL instead of opening it separately,
-    // making the entire chat UI disappear. target="_blank" keeps the SPA alive.
-    <a href={href} target="_blank" rel="noopener noreferrer"
-       className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
-      {children}
-    </a>
+  a: ({ href, children, node }: { href?: string; children?: React.ReactNode; node?: { children: { type: string; tagName?: string }[] } }) => (
+    <ConversationLink href={href} picture={!!node?.children.some(c => c.tagName === 'img')}>{children}</ConversationLink>
   ),
   img: ({ src, alt }: { src?: string | Blob; alt?: string }) => (
     <ReplyImage src={typeof src === 'string' ? src : undefined} alt={alt} />
@@ -83,11 +76,20 @@ const mdComponents = {
   ),
 }
 
-export function MarkdownMessage({ content }: { content: string }) {
+// The saved conversation a reply belongs to, for checking its links; null while the reply is still arriving.
+const LinkConversation = createContext<number | null>(null)
+
+function ConversationLink(props: { href?: string; picture: boolean; children?: React.ReactNode }) {
+  return <ReplyLink {...props} conversationId={useContext(LinkConversation)} />
+}
+
+export function MarkdownMessage({ content, conversationId = null }: { content: string; conversationId?: number | null }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-      {content}
-    </ReactMarkdown>
+    <LinkConversation.Provider value={conversationId}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+        {content}
+      </ReactMarkdown>
+    </LinkConversation.Provider>
   )
 }
 
@@ -287,7 +289,7 @@ export function AgentConfigPanel() {
 interface Memory {
   id: number; type: string; title: string; content: string; pinned: number
   pending_revision?: { id: number; content: string } | null
-  status: string; volatility: string; conflict_with_id: number | null; updated_at: string
+  status: string; volatility: string; conflict_with_id: number | null; from_outside?: number; updated_at: string
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -375,9 +377,9 @@ function MemoryPanel({ refreshTrigger }: { refreshTrigger: number }) {
                     {(m.status === 'provisional' || m.conflict_with_id != null || m.volatility === 'transient') && (
                       <span className="flex flex-wrap gap-1">
                         {m.status === 'provisional' && (
-                          <span title="Saved automatically — not yet reviewed"
+                          <span title={m.from_outside ? 'Written after reading outside text. Not used until you confirm it.' : 'Saved automatically — not yet reviewed'}
                             className="rounded bg-yellow-400/22 px-1 text-[9px] font-semibold text-warning">
-                            unconfirmed
+                            {m.from_outside ? 'not in use' : 'unconfirmed'}
                           </span>
                         )}
                         {m.conflict_with_id != null && (
@@ -429,6 +431,12 @@ function MemoryPanel({ refreshTrigger }: { refreshTrigger: number }) {
                   {m.conflict_with_id != null && (
                     <p className="m-0 mt-1.5 font-semibold text-red-600">
                       May contradict: {memories.find(x => x.id === m.conflict_with_id)?.title ?? `memory #${m.conflict_with_id}`}
+                    </p>
+                  )}
+                  {m.status === 'provisional' && !!m.from_outside && (
+                    <p className="m-0 mt-1.5">
+                      Arynwood wrote this after reading a web page, document or tool result, which may have told it
+                      what to write. It isn&apos;t used in any chat until you confirm it.
                     </p>
                   )}
                   {m.status === 'provisional' && (
@@ -590,7 +598,9 @@ export function Chat() {
             [lastMsgIdRef.current]: [
               ...(log[lastMsgIdRef.current] ?? []),
               ...msg.items.map(m => ({
-                name: m.conflict_with
+                name: m.held
+                  ? `Noted, not used until you confirm it (this chat read outside text): ${m.title}`
+                  : m.conflict_with
                   ? `Remembered (⚠ may conflict with "${m.conflict_with}"): ${m.title}`
                   : `Remembered (needs your confirm): ${m.title}`,
                 ok: !m.conflict_with, isMem: true,
@@ -868,7 +878,7 @@ export function Chat() {
                   )}>
                     {mine
                       ? <span className="whitespace-pre-wrap">{m.content}</span>
-                      : <MarkdownMessage content={renderSavedReply(m.content)} />}
+                      : <MarkdownMessage content={renderSavedReply(m.content)} conversationId={m.conversation_id || null} />}
                   </div>
                 </div>
                 {/* Action result cards */}

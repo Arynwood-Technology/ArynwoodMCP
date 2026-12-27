@@ -248,17 +248,18 @@ async def _execute(sink, db, session, msg, trust: str, policy: dict, approve,
     used_web_search = False
     kb_hits: list[dict] = []
     if tools_on and not toolset.native and policy["web_search"] and chat._should_search(message):
-        await sink.send_json({"type": "status", "label": "Searching the web…"})
+        query = chat._search_query(message)
+        await sink.send_json({"type": "status", "label": f"Searching the web for “{query}”…"})
         try:
-            search_ctx = await chat._web_search(message)
+            search_ctx = await chat._web_search(query)
         except chat.WebSearchUnavailable:
             search_ctx = ""
-            runtime_context.record_evidence('web_search', query=message, status='unavailable', result='')
+            runtime_context.record_evidence('web_search', query=query, status='unavailable', result='')
         if search_ctx:
             messages[-1]["content"] = message + "\n\n" + chat._untrusted_block(
                 f"web search — {date.today().strftime('%B %d, %Y')}", search_ctx)
             used_web_search = True
-            runtime_context.record_evidence('web_search', query=message, status='ok', result=search_ctx)
+            runtime_context.record_evidence('web_search', query=query, status='ok', result=search_ctx)
     if kb_on:
         await sink.send_json({"type": "status", "label": "Checking your knowledge base…"})
         kb_hits = await knowledge.search(chat._retrieval_query(message, history))
@@ -330,7 +331,12 @@ async def _execute(sink, db, session, msg, trust: str, policy: dict, approve,
             "INSERT INTO settings (key, value) VALUES ('token_calibration', ?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(context_budget.snapshot()),))
         await db.commit()
-    if memory_on and policy["memory_writes"] and "<remember" in full_response.lower():
-        saved = await chat._process_memories(full_response, db)
-        if saved:
-            await sink.send_json({"type": "memory_saved", "items": saved})
+    if memory_on and policy["memory_writes"]:
+        guard = await chat._search_guard(db, message, history, conversation_id, persona_key, persona, [], kb_hits)
+        guard.absorb(runtime_context.evidence.get())
+        # The runner reads this before it writes the memory files, which no one reviews.
+        runtime_context.record_evidence("outside_text", read=guard.outside)
+        if "<remember" in full_response.lower():
+            saved = await chat._process_memories(full_response, db, outside=guard.outside)
+            if saved:
+                await sink.send_json({"type": "memory_saved", "items": saved})

@@ -115,7 +115,7 @@ config/
 | `messages` | Chat messages (conversation_id, role, content, created_at) |
 | `settings` | Key-value config (default_model, theme, agent context) |
 | `deploy_targets` | SSH/SFTP targets |
-| `arynwood_memory` | Persistent memories — type, title, content, pinned, `status` (confirmed/provisional), `volatility` (durable/transient), `conflict_with_id`, project_id |
+| `arynwood_memory` | Persistent memories — type, title, content, pinned, `status` (confirmed/provisional), `volatility` (durable/transient), `conflict_with_id`, `from_outside` (held until confirmed), project_id |
 | `knowledge_sources` | Knowledge base source registry — versioned (`version`, `superseded_by`); re-learning a source supersedes rather than duplicates |
 | `social_accounts` / `social_posts` | Social media OAuth accounts and post history |
 | `lora_projects` | LoRA training job state |

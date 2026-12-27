@@ -52,7 +52,8 @@ People who reported a vulnerability privately and gave us time to fix it:
 - **Approval before anything irreversible.** Agent tool calls are sorted into read-only,
   reversible, destructive and external-publish. A destructive or publishing call runs only
   after the owner's explicit yes, bound to that exact call, single-use and expiring. With
-  nobody to approve, it's denied. Unreviewed MCP servers need approval for every call, and
+  nobody to approve, it's denied. That includes edits undo may not bring back: opening another project,
+  replacing or cutting clips, clearing the timeline, and saving over a named file. Unreviewed MCP servers need approval for every call, and
   manifests can't grant themselves permission.
 - **MCP definitions are checked again before dispatch.** Agent turns snapshot server tool
   definitions and refuse changed or removed definitions, duplicate tool names, and changed
@@ -68,7 +69,11 @@ People who reported a vulnerability privately and gave us time to fix it:
 - **Planted text can't quietly send your data out.** Marking text as untrusted doesn't stop a model from
   following it, so what a reply can send is limited in code. Pictures in a reply wait for a click and show
   their full address. Once a conversation has read outside text, a web search containing your private
-  text waits for your yes. `tests/leak_harness.py` measures both against a real model.
+  text waits for your yes, and a link in a reply that contains it shows the address and what it holds, and
+  asks before opening. `tests/leak_harness.py` measures these ways out against a real model.
+- **Planted text can't write itself into memory.** A memory the model writes after a conversation has read
+  outside text stays out of every prompt until you confirm it. The gateway's memory files take only the
+  owner's own words then.
 - **Bounded outbound fetches.** Learning from a URL reaches public addresses only, with each
   redirect checked again, and is capped in size and time.
 - **Community** talks to one Grove, the address the owner chose (`https://` unless it's on
@@ -105,11 +110,10 @@ triaged quickly.
   access. The protections above are application rules, not isolation.
 - **Direct actions aren't under the approval policy.** Deploy, social publishing, studio and
   install buttons in the UI are owner actions. The approval gate covers agent tool calls.
-- **The search check matches words, not meaning.** It finds names, numbers, addresses and uncommon word
-  pairs, also when run together or encoded. It misses paraphrases, translations, a secret split over several
-  searches, and a single ordinary lowercase word. It covers searches the model writes, not the automatic
-  search of personas without tools, which sends the words you typed. Links in a reply aren't checked:
-  read the address before opening one.
+- **The search and link checks match words, not meaning.** They find names, numbers, addresses and uncommon word
+  pairs, also when run together or encoded. They miss paraphrases, translations, a secret split over several
+  searches or links, and a single ordinary lowercase word. Personas without tools search with one sentence you
+  typed, when it asks for a search, and show what they sent. Links in replies sent over IRC aren't checked.
 - **Deploy trusts the server's own users.** Links are checked just before each action. Someone who can already
   write in the web folder could swap one in between.
 - **No login.** With no API key, any local program has owner access, including to the
