@@ -1,8 +1,12 @@
 # Release overview
 
-## Latest release (0.5.7)
+## Latest release (0.5.8)
 
-0.5.7 is a security release for the Deploy page. Text on published pages is escaped, symlinks can't lead out of the
+0.5.8 is a security release. In a chat that has read outside text, a link holding private text asks before opening
+and a new memory waits for the owner to confirm it. Doc, Kona and Estra search the web only when a sentence asks for
+it, more Kdenlive edits need approval, and the desktop shell moves to Tauri 2.13.
+
+Included from 0.5.7: three fixes in Deploy. Text on published pages is escaped, symlinks can't lead out of the
 web root, and only the saved key or password is used to sign in.
 
 Included from 0.5.6: instructions planted in a web page or document can no longer make a chat reply
@@ -36,7 +40,7 @@ contrast check of the whole app, and updated dependencies for security. Since 0.
 tasks, lists, notes, board, discussion and members, from the Grove on this computer or one on
 a server. Anyone on 0.4.8 or later sees an update notice; earlier versions need one manual
 install. This remains a single-owner desktop alpha with documented
-[security limits](../SECURITY.md). See [docs/releases/0.5.7.md](releases/0.5.7.md) and
+[security limits](../SECURITY.md). See [docs/releases/0.5.8.md](releases/0.5.8.md) and
 [docs/community.md](community.md).
 
 **Experimental: headless gateway.** A remote control for your own workspace: reach Arynwood
@@ -57,7 +61,7 @@ they are not end-to-end encrypted.
 
 ## Download and demo context
 
-**The packaged alpha** (v0.5.7: AppImage and `.deb` for Linux x86_64, and a Windows x64 installer) covers the core workspace. LoRA training, script-based
+**The packaged alpha** (v0.5.8: AppImage and `.deb` for Linux x86_64, and a Windows x64 installer) covers the core workspace. LoRA training, script-based
 GPU tools and the project file browser need a source checkout. Models and supporting services are installed
 separately. Requirements and limits: [arynwood.com/mcp](https://arynwood.com/mcp/).
 
