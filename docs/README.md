@@ -16,7 +16,7 @@
 
 ## Releases and history
 
-Version **0.5.7** ships a Windows x64 desktop alpha (an unsigned per-user installer, first
+Version **0.5.8** ships a Windows x64 desktop alpha (an unsigned per-user installer, first
 published in 0.4.5) alongside the Linux AppImage and `.deb`, which keep the Ubuntu 22.04 / glibc 2.35
 baseline. Models and supporting services are installed separately on both. Download published packages from [GitHub Releases](https://github.com/Arynwood-Technology/ArynwoodMCP/releases).
 
@@ -25,6 +25,7 @@ baseline. Models and supporting services are installed separately on both. Downl
 - [Release signing](release-signing.md): signed checksums, the release key, verifying a download
 - [`releases/TEMPLATE.md`](releases/TEMPLATE.md) - the release-notes template
 - [`CHANGELOG.md`](../CHANGELOG.md)
+- [`releases/0.5.8.md`](releases/0.5.8.md) - links, memories, searches and Kdenlive approvals after reading outside text
 - [`releases/0.5.7.md`](releases/0.5.7.md) - three Deploy fixes: published pages, symlinks, SSH keys
 - [`releases/0.5.6.md`](releases/0.5.6.md) - what planted text can send out: pictures, searches, the untrusted-text wrapper
 - [`releases/0.5.5.md`](releases/0.5.5.md) - SSH host-key minimums, Tauri 2.12.5, the provenance file

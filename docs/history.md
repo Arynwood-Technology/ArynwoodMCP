@@ -37,6 +37,7 @@ release, so their dates come from [CHANGELOG.md](../CHANGELOG.md).
 | 0.5.5 | 2026-11-03 | Security and maintenance: SSH host-key minimums, Tauri 2.12.5, provenance file on the release ([notes](releases/0.5.5.md)) |
 | 0.5.6 | 2026-12-26 | Security: planted text can no longer send private text out through pictures or searches unasked ([notes](releases/0.5.6.md)) |
 | 0.5.7 | 2026-12-26 | Security: three Deploy fixes, reported by Serhii Shunko ([notes](releases/0.5.7.md)) |
+| 0.5.8 | 2026-12-27 | Security: links, memories, searches and Kdenlive approvals after reading outside text ([notes](releases/0.5.8.md)) |
 
 The Community page in Arynwood MCP is a client for Arynwood Grove, which is a separate service.
 Build provenance attestations were added after 0.5.3; 0.5.4 is the first release to carry them and owner-signed checksums.
