@@ -15,6 +15,11 @@ def stale(memory: dict) -> bool:
         return False
 
 
+def held(memory: dict) -> bool:
+    """Written after reading outside text and not confirmed yet: planted text may have asked for it."""
+    return bool(memory.get('from_outside')) and memory.get('status') != 'confirmed'
+
+
 async def snapshot(db, memory: dict, state='archived', **changes) -> int:
     value = {**memory, **changes}
     cur = await db.execute(
@@ -37,7 +42,7 @@ async def retrieve(db, query: str, limit=8, include_pinned=True) -> list[dict]:
         'SELECT * FROM arynwood_memory WHERE project_id IS NULL OR project_id=? ORDER BY pinned DESC, updated_at DESC', (scope,)
     ) as cur:
         rows = [dict(r) for r in await cur.fetchall()]
-    rows = [r for r in rows if not stale(r)]
+    rows = [r for r in rows if not stale(r) and not held(r)]
     if not rows:
         runtime_context.record_evidence('memory', ids=[], project_id=scope)
         return []

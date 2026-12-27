@@ -153,7 +153,8 @@ class FileMemory:
 
     async def write_back(self, user_text: str, reply: str, session: str) -> dict:
         """Record one owner turn: a log line in today's note, plus whatever durable or short-lived
-        facts it produced. Returns {"durable": [...], "today": [...]} as actually written."""
+        facts it produced. Returns {"durable": [...], "today": [...]} as actually written.
+        An empty `reply` means the conversation read outside text: only the owner's words count then."""
         explicit = self.explicit_facts(reply)
         if explicit["durable"] or explicit["today"]:
             facts = explicit

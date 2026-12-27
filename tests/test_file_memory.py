@@ -269,3 +269,15 @@ async def test_unlisted_persona_doesnt_use_file_memory(gateway, monkeypatch):
     await settle(gateway)
     assert "Fact for central only." not in model.turn_prompts()[-1]
     assert [kind for kind, _ in model.calls] == ["turn"]
+
+
+async def test_outside_text_cannot_write_to_the_files(memory, monkeypatch):
+    """The runner passes no reply when the conversation read outside text: only the owner's words are used."""
+    seen = []
+
+    async def extract(user, reply):
+        seen.append((user, reply))
+        return {"durable": [], "today": []}
+    monkeypatch.setattr(memory, "extract", extract)
+    assert await memory.write_back("what's new?", "", "api:me") == {"durable": [], "today": []}
+    assert seen == [("what's new?", "")]

@@ -267,7 +267,10 @@ by exact name. Tool results are wrapped in `<untrusted-data>`; the loop's DENIED
 pinned model at temperature 0, at `MAX_TOOL_NUM_CTX` when servers are attached (measured ~7k tokens of prompt + 24
 Kdenlive schemas + instructions before history — doesn't fit 8192).
 
-**What a fooled model can send out is limited in code, not by the prompt** (0.5.6). Three exits, three checks:
+**What a fooled model can send out is limited in code, not by the prompt** (0.5.6; links and memories 0.5.8). Links in a
+reply are real `<a>`s only after `POST /api/chat/links/check` clears the address (`components/chat/ReplyLink.tsx`,
+`SearchGuard.private_in_link`); a memory written after outside text is read gets `from_outside` and `memory_store.retrieve`
+skips it until confirmed, so read memories through `retrieve`. Exits and checks:
 pictures in a reply wait for a click (`components/chat/ReplyImage.tsx`); outside text can't write the
 `<untrusted-data>` tag (`services/untrusted.py`, the only wrapper); and a model-written `web_search` is compared
 with the owner's private text once the conversation has read outside text (`services/search_guard.py`,

@@ -13,6 +13,7 @@ Chat router — personas, conversations, and chat turns: the streaming WebSocket
 | DELETE | [`/api/chat/conversations/{conv_id}`](#delete-api-chat-conversations-conv-id) | Remove a conversation and all its messages. |
 | GET | [`/api/chat/conversations/{conv_id}/messages`](#get-api-chat-conversations-conv-id-messages) | Return all messages for a conversation, oldest first. |
 | GET | [`/api/chat/conversations/{conversation_id}/runs`](#get-api-chat-conversations-conversation-id-runs) | Every recorded run of a conversation, oldest first, each with its evidence and steps: what informed each reply. |
+| POST | [`/api/chat/links/check`](#post-api-chat-links-check) | Which links in this conversation's replies carry the owner's private text. |
 | GET | [`/api/chat/personas`](#get-api-chat-personas) | Persona picker data for the Chat UI: id, display name, role, default model. |
 | POST | [`/api/chat/upload`](#post-api-chat-upload) | Extract text from an uploaded file and return it for chat injection. |
 | WS | [`/api/chat/ws`](#ws-api-chat-ws) | Streaming chat. |
@@ -170,6 +171,34 @@ Every recorded run of a conversation, oldest first, each with its evidence and s
 
 | Status | Detail | Raised in |
 |---|---|---|
+| 422 | The parameters or body don't match the tables above (FastAPI's `detail` list) | FastAPI |
+
+<a id="post-api-chat-links-check"></a>
+### `POST /api/chat/links/check`
+
+Which links in this conversation's replies carry the owner's private text.
+
+Returns `{"links": {address: [private words]}}`; an empty list means nothing was found. An address that can't be judged is left out, and the page treats it as unchecked. A click sends the whole address to the site, and a page the model read can tell it to write private text there (docs: SECURITY.md).
+
+- Handler: [`check_links`](../../../backend/routers/chat.py)
+- Access: this computer only, or the API key once `ARYNWOOD_API_KEY` is set
+
+**Request body** (required, `application/json`, `LinkCheck`)
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `conversation_id` | integer | yes |  |  |
+| `urls` | list of string | yes |  | at most 100 items |
+
+**Response**
+
+- `200`: JSON object with `links` (JSON object with no fields)
+
+**Errors** (plus the [access errors](../README.md#errors) every route can return)
+
+| Status | Detail | Raised in |
+|---|---|---|
+| 404 | Conversation not found | `check_links` |
 | 422 | The parameters or body don't match the tables above (FastAPI's `detail` list) | FastAPI |
 
 <a id="get-api-chat-personas"></a>

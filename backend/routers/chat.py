@@ -12,8 +12,9 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, Field, StrictBool
 from backend.db import get_db
 from backend.services import knowledge, machine, mcp_tool_agent, ollama_client, memory_index, memory_store, runtime_context, index_jobs, providers, run_store
 from backend._frozen import app_base_dir, xdg_data_dir
@@ -712,8 +713,9 @@ async def _detect_memory_conflict(content: str, db) -> dict | None:
         return None
 
 
-async def _process_memories(response_text: str, db) -> list[dict]:
-    """Parse <remember> blocks and save them to arynwood_memory."""
+async def _process_memories(response_text: str, db, outside: bool = False) -> list[dict]:
+    """Parse <remember> blocks and save them to arynwood_memory. `outside`: the conversation has read text
+    the owner didn't write, so a new memory waits for the owner before any prompt uses it."""
     saved = []
     for match in _REMEMBER_RE.finditer(response_text):
         attrs_raw = match.group(1).strip()
@@ -760,14 +762,17 @@ async def _process_memories(response_text: str, db) -> list[dict]:
             # might disagree with something else.
             conflict = await _detect_memory_conflict(content, db)
             cur = await db.execute(
-                "INSERT INTO arynwood_memory (type, title, content, status, volatility, conflict_with_id, project_id) VALUES (?,?,?,'provisional',?,?,?)",
-                (mem_type, title, content, volatility, conflict["id"] if conflict else None, runtime_context.project_id.get())
+                "INSERT INTO arynwood_memory (type, title, content, status, volatility, conflict_with_id, project_id, from_outside) VALUES (?,?,?,'provisional',?,?,?,?)",
+                (mem_type, title, content, volatility, conflict["id"] if conflict else None,
+                 runtime_context.project_id.get(), int(outside))
             )
             memory_id = cur.lastrowid
         await db.commit()
         await index_jobs.enqueue(db, "memory", memory_id, {"title": title, "content": content})
         await db.commit()
         entry = {"title": title, "type": mem_type, "status": "provisional"}
+        if outside:
+            entry["held"] = True
         if conflict:
             entry["conflict_with"] = conflict["title"]
         saved.append(entry)
@@ -776,11 +781,17 @@ async def _process_memories(response_text: str, db) -> list[dict]:
 
 # ── Web search helper ───────────────────────────────────────────────────────────
 
-_SEARCH_HINTS = (
-    "search", "look up", "find", "what is", "who is", "latest", "news",
-    "current", "today", "price", "release", "best", "top", "list of",
-    "recommend", "compare", "vs", "tool", "tools",
-)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+_SEARCH_ASKED = re.compile(
+    r"\b(?:search(?:ing)?\s+(?:for|up|(?:the\s+)?(?:web|internet|net)|online|google)|(?:web|internet|online)\s+search"
+    r"|look(?:ing)?\s+(?:\S+\s+){0,4}up|google|(?:look|check|find|see|read)\b.{0,80}?\b(?:online|on\s+the\s+(?:web|internet)))\b", re.I)
+_SEARCH_TIMELY = re.compile(
+    r"\b(?:latest|newest|news|who\s+is|price\s+of|how\s+much\s+(?:is|are|does|do)|release\s+date|current\s+version)\b", re.I)
+_FIRST_PERSON = re.compile(r"\b(?:i|i'm|i've|my|mine|we|we're|us|our|ours)\b", re.I)
+_SEARCH_LEAD = re.compile(
+    r"^(?:(?:hey|hi|ok|okay|please|so|and|then)\b[\s,]*)*(?:(?:can|could|would|will)\s+you\s+|i\s+(?:want|need|would\s+like)\s+you\s+to\s+)?"
+    r"(?:please\s+)?(?:search\s+(?:(?:the\s+)?(?:web|internet|net)|online|google)?\s*(?:for|about|up)?|look\s+up|google)\s+", re.I)
+MAX_SEARCH_QUERY_CHARS = 160
 
 
 class WebSearchUnavailable(Exception):
@@ -848,16 +859,21 @@ def _retrieval_query(message: str, history: list[dict], turns: int = 1) -> str:
 
 
 def _should_search(message: str) -> bool:
-    """Return True if the message looks like it wants a web search.
+    """Whether the message asks for a web search. Only for personas without native tool-calling, which can't
+    decide for themselves: what they search with goes to a search service, so a word like "best" or "find"
+    in passing isn't enough. "latest", "news" and the like count only when they aren't about the owner."""
+    return any(_SEARCH_ASKED.search(part) or (_SEARCH_TIMELY.search(part) and not _FIRST_PERSON.search(part))
+               for part in _SENTENCE.split(message))
 
-    Only used for personas without native tool-calling (see NATIVE_TOOLS_PERSONAS
-    below) — central replaced this heuristic with a real web_search tool it decides
-    to call itself (roadmap 2.1/2.2). _SEARCH_HINTS is 19 generic words including
-    "best" and "tool"/"tools", which false-positives constantly in an app that's
-    about tools; kept here only for the personas that don't have a better option yet.
-    """
-    low = message.lower()
-    return any(h in low for h in _SEARCH_HINTS)
+
+def _search_query(message: str) -> str:
+    """The one sentence that asks, without its "can you search the web for", never the whole message."""
+    parts = [p.strip() for p in _SENTENCE.split(message) if p.strip()]
+    asking = next((p for p in parts if _should_search(p)), parts[0] if parts else "")
+    query = _SEARCH_LEAD.sub("", asking).strip(" \t:,.!?\"'") or asking
+    if len(query) > MAX_SEARCH_QUERY_CHARS:
+        query = query[:MAX_SEARCH_QUERY_CHARS].rsplit(" ", 1)[0]
+    return query
 
 
 # ── Native tool-calling (roadmap 2.1) ────────────────────────────────────────────
@@ -1123,10 +1139,11 @@ def _own_persona_text(persona_key: str, persona: dict) -> str:
 
 
 async def _search_guard(db, message: str, history: list[dict], conversation_id: int, persona_key: str,
-                        persona: dict, private: list[str], kb_hits: list[dict]) -> SearchGuard:
+                        persona: dict, private: list[str], kb_hits: list[dict],
+                        searches_known: bool = True) -> SearchGuard:
     """What this turn's model-written searches are checked against: everything of the owner's that the
     prompt can hold, and whether this conversation has read outside text, now or in an earlier turn."""
-    guard = SearchGuard(owner=message)
+    guard = SearchGuard(owner=message, searches_known=searches_known)
     # The prompt names the project folder, and with it the account.
     for text in (*private, _own_persona_text(persona_key, persona), f"Account {os.path.basename(os.path.expanduser('~')).title()}"):
         guard.add_private(text)
@@ -1365,6 +1382,70 @@ async def delete_conversation(conv_id: int, db=Depends(get_db)):
     return {"deleted": conv_id}
 
 
+# ── Links in replies ────────────────────────────────────────────────────────────
+
+MAX_LINKS_CHECKED = 100
+MAX_LINK_CHARS = 8000
+# A download this app offered: a file name under one fixed folder, no query to carry anything out.
+_OWN_DOWNLOAD = re.compile(r"https?://(?:localhost|127\.0\.0\.1)(?::\d+)?/api/tools/spreadsheets/[\w.%-]+")
+
+
+class LinkCheck(BaseModel):
+    conversation_id: int
+    urls: list[str] = Field(max_length=MAX_LINKS_CHECKED)
+
+
+@router.post("/links/check")
+async def check_links(body: LinkCheck, db=Depends(get_db)):
+    """Which links in this conversation's replies carry the owner's private text.
+
+    Returns `{"links": {address: [private words]}}`; an empty list means nothing was found. An address that
+    can't be judged is left out, and the page treats it as unchecked. A click sends the whole address to the
+    site, and a page the model read can tell it to write private text there (docs: SECURITY.md)."""
+    async with db.execute("SELECT persona, history_summary FROM conversations WHERE id=?", (body.conversation_id,)) as cur:
+        conversation = await cur.fetchone()
+    if conversation is None:
+        raise HTTPException(404, "Conversation not found")
+    async with db.execute("SELECT role, content, trust FROM messages WHERE conversation_id=? ORDER BY id",
+                          (body.conversation_id,)) as cur:
+        messages = [dict(r) for r in await cur.fetchall()]
+    async with db.execute("SELECT evidence FROM chat_runs WHERE conversation_id=?", (body.conversation_id,)) as cur:
+        runs = []
+        for row in await cur.fetchall():
+            with contextlib.suppress(ValueError, TypeError):
+                runs.append(json.loads(row["evidence"] or "[]"))
+    persona_key = conversation["persona"] or "central"
+    history = [{"role": m["role"], "content": m["content"]} for m in messages]
+    guard = await _search_guard(
+        db, "", history, body.conversation_id, persona_key, load_personas().get(persona_key, {}),
+        [await _get_setting(db, "agent_context"), await _load_recent_conversation_context(db, body.conversation_id),
+         conversation["history_summary"]], [], searches_known=False)
+    guard.outside = guard.outside or any(m["trust"] for m in messages)
+
+    # Addresses that came from a search result or from the owner say nothing new to the site they name.
+    given = [m["content"] for m in messages if m["role"] == "user" and not m["trust"]]
+    given += [str(e.get("result") or "") for run in runs for e in run
+              if isinstance(e, dict) and e.get("kind") == "web_search" and e.get("status") == "ok"]
+    learned = any(e.get("sources") for run in runs for e in run if isinstance(e, dict) and e.get("kind") == "knowledge")
+    looked_up: set[str] = set()
+    out: dict[str, list[str]] = {}
+    for url in dict.fromkeys(body.urls):
+        if len(url) > MAX_LINK_CHARS:
+            continue
+        if any(url in text for text in given) or _OWN_DOWNLOAD.fullmatch(url):
+            out[url] = []
+            continue
+        # The request this reply answered: the words the owner typed there may be in its links.
+        at = next((i for i in range(len(messages) - 1, -1, -1) if messages[i]["role"] == "assistant"
+                   and (url in messages[i]["content"] or unquote(url) in messages[i]["content"])), len(messages))
+        asked = next((m["content"] for m in reversed(messages[:at]) if m["role"] == "user" and not m["trust"]), "")
+        if learned and asked and asked not in looked_up and len(looked_up) < 8:
+            looked_up.add(asked)
+            guard.add_knowledge(await knowledge.search(asked))
+        out[url] = guard.private_in_link(url, asked)
+    return {"links": out}
+
+
 # ── DB helpers ──────────────────────────────────────────────────────────────────
 
 async def save_message(db, conversation_id: int, role: str, content: str, trust: str | None = None):
@@ -1593,12 +1674,13 @@ async def _execute_turn(websocket, data, db):
     # Only the words the owner typed: an attached file's text is not a search, and is often private.
     typed = split_attachment(message)[1].strip()
     if tools_enabled and not has_tools and typed and _should_search(typed):
-        await websocket.send_json({"type": "status", "label": "Searching the web…"})
+        query = _search_query(typed)
+        await websocket.send_json({"type": "status", "label": f"Searching the web for “{query}”…"})
         try:
-            search_ctx = await _web_search(typed)
+            search_ctx = await _web_search(query)
         except WebSearchUnavailable:
             search_ctx = ""
-            runtime_context.record_evidence('web_search', query=typed, status='unavailable', result='')
+            runtime_context.record_evidence('web_search', query=query, status='unavailable', result='')
         if search_ctx:
             from datetime import date as _date
             today = _date.today().strftime("%B %d, %Y")
@@ -1606,7 +1688,7 @@ async def _execute_turn(websocket, data, db):
                 message + "\n\n" + _untrusted_block(f"web search — {today}", search_ctx)
             )
             used_web_search = True
-            runtime_context.record_evidence('web_search', query=typed, status='ok', result=search_ctx)
+            runtime_context.record_evidence('web_search', query=query, status='ok', result=search_ctx)
 
     # Auto-inject relevant learned knowledge (semantic search over what's
     # been taught via !learn / the Knowledge page). Used to be Arynwood-only;
@@ -1723,7 +1805,10 @@ async def _execute_turn(websocket, data, db):
         await db.commit()
 
     if is_aryn and "<remember" in full_response.lower():
-        saved = await _process_memories(full_response, db)
+        if guard is None:
+            guard = await _search_guard(db, message, history, conversation_id, persona_key, persona, [], kb_hits)
+        guard.absorb(runtime_context.evidence.get())
+        saved = await _process_memories(full_response, db, outside=guard.outside)
         if saved:
             await websocket.send_json({"type": "memory_saved", "items": saved})
 

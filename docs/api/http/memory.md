@@ -25,7 +25,7 @@ Return all Arynwood memory entries, pinned first then newest first.
 
 **Response**
 
-- `200`: JSON list of rows of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `project_id`, plus `pending_revision`
+- `200`: JSON list of rows of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `from_outside`, `project_id`, plus `pending_revision`
 
 <a id="post-api-memory"></a>
 ### `POST /api/memory`
@@ -49,7 +49,7 @@ Insert a new memory entry and return the created row.
 
 **Response**
 
-- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `project_id`
+- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `from_outside`, `project_id`
 
 **Errors** (plus the [access errors](../README.md#errors) every route can return)
 
@@ -85,7 +85,7 @@ Update an existing memory entry by ID.
 
 **Response**
 
-- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `project_id`
+- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `from_outside`, `project_id`
 
 **Errors** (plus the [access errors](../README.md#errors) every route can return)
 
@@ -136,7 +136,7 @@ Arynwood's system prompt tells it to write <remember> blocks proactively, and ch
 
 **Response**
 
-- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `project_id`
+- `200`: a row of `arynwood_memory`: `id`, `type`, `title`, `content`, `pinned`, `created_at`, `updated_at`, `status`, `volatility`, `conflict_with_id`, `from_outside`, `project_id`
 
 **Errors** (plus the [access errors](../README.md#errors) every route can return)
 

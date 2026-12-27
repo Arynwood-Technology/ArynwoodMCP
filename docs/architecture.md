@@ -232,7 +232,9 @@ System prompt building (token-budgeted against the model's real context length v
 Post-processing:
   - <remember>...</remember> → upsert into arynwood_memory, always as status="provisional"
     (never auto-confirmed) and checked against existing trusted memories for a
-    possible contradiction (conflict_with_id)
+    possible contradiction (conflict_with_id); held out of prompts (from_outside) when the
+    conversation has read outside text, until the owner confirms it
+  - Links in the reply → the page asks POST /api/chat/links/check before making them clickable
 ```
 
 ### `/api/tools`
@@ -344,9 +346,10 @@ messages (id, conversation_id, role, content, created_at)
 settings (key TEXT PRIMARY KEY, value TEXT)
 deploy_targets (id, name, host, port, username, ssh_key_path, password, web_root, public_url, enabled, created_at)
 arynwood_memory (id, type, title, content, pinned, status, volatility, conflict_with_id,
-             project_id, created_at, updated_at)
+             from_outside, project_id, created_at, updated_at)
              -- status: confirmed | provisional (model-written <remember> blocks
              --   always land as provisional — never auto-confirmed)
+             -- from_outside: 1 when written after outside text was read; unused until confirmed
              -- volatility: durable | transient (stale transient rows age out of retrieval)
 knowledge_sources (id, title, source, source_type, chunk_count, added_by, version,
                     superseded_by, project_id, created_at)

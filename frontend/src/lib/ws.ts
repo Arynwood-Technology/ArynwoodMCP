@@ -3,7 +3,7 @@ export type WsMessage =
   | { type: 'conversation_id'; id: number }
   | { type: 'error'; message: string }
   | { type: 'action_result'; name: string; ok: boolean; status?: number; response?: string; error?: string }
-  | { type: 'memory_saved'; items: { title: string; type: string; status?: string; conflict_with?: string }[] }
+  | { type: 'memory_saved'; items: { title: string; type: string; status?: string; conflict_with?: string; held?: boolean }[] }
   | {
       type: 'context_used'
       web_search: boolean

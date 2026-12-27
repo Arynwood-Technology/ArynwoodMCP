@@ -89,6 +89,10 @@ const STATIC: Record<string, Handler | undefined> = {
   // prepends the data: URI prefix itself), so the same UI code renders it identically.
   'POST /tools/stable_diffusion/generate': () => ({ body: { images: [DEMO_IMAGE_BASE64] } }),
   'POST /tools/rembg/remove': () => ({ body: { image_base64: DEMO_IMAGE_BASE64 } }),
+  // We wrote the demo's replies, so their links are clear.
+  'POST /chat/links/check': (_params, req) => ({
+    body: { links: Object.fromEntries(((req.json as { urls?: string[] } | undefined)?.urls ?? []).map(url => [url, []])) },
+  }),
   // File upload can be genuinely real — no backend needed to read a File client-side.
   'POST /chat/upload': async (_params, req) => {
     const file = req.formData?.get('file') as File | undefined

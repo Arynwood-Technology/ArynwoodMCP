@@ -1,9 +1,10 @@
-"""Stops private text from leaving in a web search the model was talked into.
+"""Stops private text from leaving in a web search the model was talked into, or in a link in its reply.
 
 A page or document the model reads can tell it to search for the owner's private notes. The search needs
 no click, so asking the model to behave isn't enough. Once a conversation has read outside text, each
 search the model writes is compared here with the private text it could have seen. A match is shown to the
-owner, who decides (chat._hold_private_search). Everything else goes straight through.
+owner, who decides (chat._hold_private_search). Everything else goes straight through. Links get the same
+comparison before the page makes them clickable (chat.check_links).
 
 What counts as a match: a name, a number, an email address, or two uncommon words side by side. Words the
 owner typed in this message, and words already sent in an earlier search, are left alone.
@@ -162,6 +163,7 @@ class SearchGuard:
     owner: str = ""               # what the owner typed in this message
     outside: bool = False         # this conversation has read text the owner didn't write
     refused: bool = False         # the owner said no this turn: don't keep asking
+    searches_known: bool = True   # words sent to the search service count as known; a link goes to someone else
     _private: list = field(default_factory=list)
     _seen: set = field(default_factory=set)
     _known: set = field(default_factory=set)
@@ -182,8 +184,9 @@ class SearchGuard:
         self._numbers |= _digits(text)
 
     def sent(self, query: str) -> None:
-        """A search that left the machine: repeating its words tells nobody anything new."""
-        self._allow(query)
+        """A search that left the machine: repeating its words tells the search service nothing new."""
+        if self.searches_known:
+            self._allow(query)
 
     def add_private(self, text: str | None) -> None:
         if text and text not in self._seen:
@@ -221,6 +224,19 @@ class SearchGuard:
             elif kind == "tool" and event.get("server") != "native":
                 self.outside = True
                 self.add_private(str(event.get("result") or ""))
+
+    def private_in_link(self, url: str, asked: str) -> list[str]:
+        """The private words an address would give away when it is opened. `asked` is the request the reply
+        answered: what the owner typed there passes, like in a search."""
+        before = self.owner, self._known, self._numbers
+        self.owner = split_attachment(asked)[1]
+        self._known, self._numbers = set(self._known), set(self._numbers)
+        try:
+            self._allow(self.owner)
+            # Whole, and in pieces: an encoded value next to a slash reads as one longer, broken value.
+            return self.private_in(url + " " + " ".join(re.split(r"[/?&=#:@.]+", url)))
+        finally:
+            self.owner, self._known, self._numbers = before
 
     def private_in(self, query: str) -> list[str]:
         """The private words this search would give away, as the owner wrote them; [] when none or when the

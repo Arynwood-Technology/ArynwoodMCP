@@ -2,14 +2,14 @@
 
 # HTTP and WebSocket reference
 
-217 HTTP operations and 3 WebSockets, in 23 areas, generated from the backend's OpenAPI spec and its route handlers. Start with the [overview](../README.md) for access rules, errors and the WebSocket protocols.
+218 HTTP operations and 3 WebSockets, in 23 areas, generated from the backend's OpenAPI spec and its route handlers. Start with the [overview](../README.md) for access rules, errors and the WebSocket protocols.
 
-The spec types no successful response, so each one is read from its handler. Of the 217 HTTP operations, 212 have their response shape read from the source, 2 are described by the docstring of the helper that builds the response, 2 are served by libraries (described by hand), and for 1 the reference shows the expression the handler returns (marked "returned as is") next to a link to the handler.
+The spec types no successful response, so each one is read from its handler. Of the 218 HTTP operations, 213 have their response shape read from the source, 2 are described by the docstring of the helper that builds the response, 2 are served by libraries (described by hand), and for 1 the reference shows the expression the handler returns (marked "returned as is") next to a link to the handler.
 
 | Area | Operations | What it does |
 |---|---|---|
 | [`app`](app.md) | 6 | The routes outside `/api`: the backend's own status, Prometheus metrics, Design Center's HTML tools and the pictures social platforms fetch for a post. |
-| [`chat`](chat.md) | 10 | Chat router — personas, conversations, and chat turns: the streaming WebSocket (/ws) and a non-streaming /complete. |
+| [`chat`](chat.md) | 11 | Chat router — personas, conversations, and chat turns: the streaming WebSocket (/ws) and a non-streaming /complete. |
 | [`community`](community.md) | 12 | Arynwood Community (Arynwood Grove) — the Community page's connection to a Grove. |
 | [`deploy`](deploy.md) | 10 | Deploy / Publish router — SSH/SFTP file management for remote web servers. |
 | [`dj`](dj.md) | 5 | DJ Toolkit router — launcher + built-in manual for the native Linux DJ/production stack (Mixxx, Ardour, Hydrogen, Surge XT, Vital, Flatseal, Calf/LSP/Dragonfly, Geonkick). |

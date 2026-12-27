@@ -300,9 +300,9 @@ class Gateway:
         task.add_done_callback(self._background.discard)
         return task
 
-    async def _write_memory(self, key: str, user_text: str, reply: str) -> None:
+    async def _write_memory(self, key: str, user_text: str, reply: str, outside: bool = False) -> None:
         try:
-            written = await self.file_memory.write_back(user_text, reply, key)
+            written = await self.file_memory.write_back(user_text, "" if outside else reply, key)
         except Exception:
             logger.exception("file memory write-back for %s failed", key)
             return
@@ -398,7 +398,8 @@ class Gateway:
             await sessions.touch(db, session.key, last_sender=msg.sender, last_source=msg.source)
             if status == "completed" and uses_files and policy["memory_writes"] and sink.reply.strip():
                 # After the reply, not before it: the write-back may make one more model call.
-                self._spawn(self._write_memory(session.key, msg.text, sink.reply))
+                outside = any(e.get("kind") == "outside_text" and e.get("read") for e in sink.evidence)
+                self._spawn(self._write_memory(session.key, msg.text, sink.reply, outside))
             return TurnResult(session=session.key, conversation_id=session.conversation_id, run_id=sink.run_id,
                               status=status, reply=chat._REMEMBER_RE.sub("", sink.reply).strip(),
                               trust_level=trust, error=sink.error, evidence=sink.evidence)

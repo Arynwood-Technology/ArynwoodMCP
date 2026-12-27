@@ -1,6 +1,6 @@
 {
   "productName": "arynwood-mcp",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "identifier": "com.arynwood.mcp",
   "build": {
     "frontendDist": "../dist",

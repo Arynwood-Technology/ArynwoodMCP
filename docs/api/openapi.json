@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Arynwood MCP",
-  "version": "0.5.7"
+  "version": "0.5.8"
  },
  "paths": {
   "/metrics": {
@@ -735,6 +735,46 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chat/links/check": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Check Links",
+    "description": "Which links in this conversation's replies carry the owner's private text.\n\nReturns `{\"links\": {address: [private words]}}`; an empty list means nothing was found. An address that\ncan't be judged is left out, and the page treats it as unchecked. A click sends the whole address to the\nsite, and a page the model read can tell it to write private text there (docs: SECURITY.md).",
+    "operationId": "check_links_api_chat_links_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkCheck"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -9702,6 +9742,28 @@
      "source"
     ],
     "title": "LearnRequest"
+   },
+   "LinkCheck": {
+    "properties": {
+     "conversation_id": {
+      "type": "integer",
+      "title": "Conversation Id"
+     },
+     "urls": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "title": "Urls"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conversation_id",
+     "urls"
+    ],
+    "title": "LinkCheck"
    },
    "MemoryCreate": {
     "properties": {

@@ -34,7 +34,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const code = (name: string) => EditorView.findFromDOM(screen.getByRole('textbox', { name: `Code of ${name}` }))!
 async function open() {
   render(<SiteStudio user={owner} target={target} onBack={vi.fn()} onReview={vi.fn()} onFiles={vi.fn()} />)
-  await screen.findByRole('textbox', { name: 'Code of index.html' })
+  // The editor loads on first use, which can take over a second on a busy machine.
+  await screen.findByRole('textbox', { name: 'Code of index.html' }, { timeout: 5000 })
   const frame = await screen.findByTitle('Preview, with your unsaved changes') as HTMLIFrameElement
   const sent = vi.spyOn(frame.contentWindow!, 'postMessage')
   await act(async () => {})

@@ -76,7 +76,7 @@ Each persona has its own model in `mcp/config/models.json` (defaults to a genera
 
 **Features:**
 - File upload - attach files to provide context to the current message
-- Memory - Arynwood remembers facts you tell her across sessions via a `<remember>` block in her own replies. New memories start **unconfirmed**: they show up in the memory panel with a badge and a one-click Confirm button, and only count as trusted once you confirm them - a hallucinated "fact" isn't silently treated the same as one you've reviewed. If a new memory looks like it contradicts something already confirmed, it's flagged with a conflict badge instead of just quietly coexisting. Only Arynwood (`central`) has memory; the other personas don't.
+- Memory - Arynwood remembers facts you tell her across sessions via a `<remember>` block in her own replies. New memories start **unconfirmed**: they show up in the memory panel with a badge and a one-click Confirm button, and only count as trusted once you confirm them - a hallucinated "fact" isn't silently treated the same as one you've reviewed. One written after the chat read a web page, document or tool result isn't used at all until you confirm it. If a new memory looks like it contradicts something already confirmed, it's flagged with a conflict badge instead of just quietly coexisting. Only Arynwood (`central`) has memory; the other personas don't.
 - Knowledge injection - relevant excerpts from the knowledge base are automatically retrieved for **every** persona's replies now, not just Arynwood's (turn it off per-persona in `mcp/config/models.json` with `knowledge_enabled: false`)
 - Live activity indicator - while Arynwood's preparing a reply, the UI shows what's actually happening ("Checking your knowledge base…", "Using web_search…") instead of a silent pause, and once the reply lands, an expandable "Used: …" note discloses exactly which sources/tools informed it
 - Arynwood tool-calling - Arynwood can decide for herself to search the web, re-check her memory, or search the knowledge base mid-reply (see [MCP Tool Servers](#mcp-tool-servers)), and - separately - when a message looks Kdenlive-related, she inspects/drives a running Kdenlive instance and answers from live results (same section)
@@ -119,8 +119,8 @@ adjacent-sounding), the backend runs a small bounded tool-calling loop
 against that server *before* generating Arynwood's reply, and injects what it
 found as a `[Kdenlive - live results]` block. Arynwood answers from that block
 naturally - no raw JSON in the UI, no change to the streaming chat protocol.
-Anything destructive (deleting a clip/track, rendering a final video) or that
-publishes externally needs your explicit approval first: a card appears in
+Anything destructive (deleting or replacing a clip, opening another project, saving over a
+named file, rendering a final video) or that publishes externally needs your explicit approval first: a card appears in
 the chat showing exactly which tool and arguments, and nothing runs until you
 approve or deny it.
 

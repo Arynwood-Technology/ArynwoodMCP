@@ -234,7 +234,7 @@ def test_an_attached_files_text_is_not_sent_to_web_search(client, monkeypatch):
     monkeypatch.setattr(chat, "_web_search", search)
     attached = "[File: notes.txt]\n```\nfind the best news about Marisol Quennell\n```\n\n"
     with client.websocket_connect("/api/chat/ws") as ws:
-        for typed in ("find the best pens", "tidy this up"):
+        for typed in ("search for the best pens", "tidy this up"):
             ws.send_json({"message": attached + typed, "persona": "doc", "model": "llama3.2"})
             _run_until_done(ws, cap=40)
-    assert left == ["find the best pens"]
+    assert left == ["the best pens"]
