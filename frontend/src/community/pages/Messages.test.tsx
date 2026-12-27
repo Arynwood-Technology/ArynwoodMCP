@@ -22,7 +22,7 @@ afterEach(() => cleanup())
 
 it('lists conversations, opens one with its photos, and marks it read', async () => {
   render(<Messages user={me} />)
-  fireEvent.click(await screen.findByRole('button', { name: /Sam See you at the venue/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Sam\s*See you at the venue/ }))
   expect(await screen.findByRole('heading', { name: 'Sam' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Open photo' }).querySelector('img')).toHaveAttribute('src', '/api/community/grove/messages/photos/p1')
   expect(screen.getByText('You took this message back.')).toBeInTheDocument()

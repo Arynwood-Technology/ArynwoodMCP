@@ -46,7 +46,7 @@ describe('Sidebar', () => {
 
   it('keeps Music highlighted while you are in the DJ Toolkit it launched', () => {
     renderSidebar('/dj')
-    expect(screen.getByRole('link', { name: /Music \(current page\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Music\s*\(current page\)/ })).toBeInTheDocument()
   })
 
   it('keeps destination names accessible while collapsed', () => {
@@ -70,7 +70,7 @@ describe('Sidebar', () => {
 
   it('marks the current route with aria-current', () => {
     renderSidebar('/publish')
-    expect(screen.getByRole('link', { name: /Publish \(current page\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Publish\s*\(current page\)/ })).toBeInTheDocument()
   })
 
   it('forces the rail on a narrow viewport without discarding the preference', () => {
@@ -90,7 +90,7 @@ describe('Sidebar', () => {
     renderSidebar('/knowledge')
     const group = screen.getByRole('button', { name: 'Chat, Models & Servers' })
     expect(group).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: /Knowledge \(current page\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Knowledge\s*\(current page\)/ })).toBeInTheDocument()
   })
 
   it('opens the status drawer from the connectivity indicator', () => {

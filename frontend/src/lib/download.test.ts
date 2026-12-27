@@ -29,7 +29,7 @@ describe('saveBlob / downloadFile', () => {
   })
 
   it('fetches the file first, then saves it', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(['data']), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(new Response('data', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     await downloadFile('/api/music/assets/a1/audio', 'a1.wav')
     expect(fetchMock).toHaveBeenCalledWith('/api/music/assets/a1/audio') // dev: unchanged (PROD is false under test)
